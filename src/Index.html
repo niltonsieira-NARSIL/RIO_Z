@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><script>window.onerror=function(m,u,l,c){var d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;right:0;background:#700;color:#fff;padding:8px;z-index:99999;font:13px monospace';d.textContent='Erro na pagina: '+m+' (linha '+l+':'+c+')';(document.body||document.documentElement).appendChild(d)};</script><base target="_top"><meta charset="utf-8"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&display=swap" rel="stylesheet">
+<?!= incluir_('Estilo') ?></head><body>
+<div id="login">
+ <h1>RIO Z</h1><div class="sub">Rio de Janeiro &#183; 2023 &#183; Sobreviva.</div>
+ <div class="box"><div id="lmsg" class="sub"></div>
+ <input id="lu" placeholder="Usu&#225;rio" autocomplete="username"><input id="lp" type="password" placeholder="Senha" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()">
+ <div class="err" id="lerr"></div><button id="lbtn" onclick="entrar()">Entrar nas trevas</button></div>
+</div>
+
+<div id="app" class="hid">
+ <header><span class="t">RIO Z</span><span id="who" class="sub"></span><span id="onl" class="sub"></span>
+  <button id="b_ficha" onclick="tab('ficha')">Ficha</button><button id="b_jogo" onclick="tab('jogo')">Jogo</button>
+  <button id="b_guia" onclick="tab('guia')">Guia</button><button id="b_mestre" onclick="tab('mestre')" class="hid">Mestre</button><button id="b_conta" onclick="tab('conta')">Conta</button><button onclick="sair()">Sair</button></header>
+ <main>
+  <section id="ficha"></section>
+  <section id="jogo" class="hid"><div class="jg">
+<div id="jleft"><div class="box" style="padding:8px"><div id="mbar"></div><div id="mwrap"><div id="mbox" class="mbx"></div><div id="mbox2" class="mbx hid"></div></div><div id="mst" class="sub"></div></div></div>
+<div id="jside"><div class="box" id="jstat"></div>
+<div class="stabs"><button id="st_chat" onclick="stab('chat')">Chat</button><button id="st_cena" onclick="stab('cena')">Cena</button><button id="st_mus" onclick="stab('mus')">M&#250;sica</button><button id="st_mest" class="hid" onclick="stab('mest')">Mestre</button></div>
+<div id="sp_chat"><div class="box"><div id="chat"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="mt" placeholder="Fale com o grupo&#8230;" onkeydown="if(event.key==='Enter')enviar()"><label id="narl" class="hid" style="white-space:nowrap"><input type="checkbox" id="nar" style="width:auto"> Narrar</label><button onclick="enviar()">Enviar</button></div></div></div>
+<div id="sp_cena" class="hid"><div class="box" id="ini"></div><div class="box hid" id="gt"></div><div class="box hid" id="vei"></div></div>
+<div id="sp_mus" class="hid"><div class="box" id="mus"><h3>Trilha sonora</h3><div id="mfw"></div><div id="mctl"></div></div></div>
+<div id="sp_mest" class="hid"><div class="box" id="asst"></div><div class="box" id="gen"></div><div class="box hid" id="party"></div></div>
+<div class="box dice"><div id="mrow" class="hid" style="margin-bottom:6px">Rolar como: <select id="msel" onchange="msPick()" style="width:auto;max-width:100%"></select></div>
+<div style="display:flex;gap:6px"><div class="cb" style="flex:1"><input id="act" placeholder="A&#231;&#227;o: tiro, esconder, curar, arrombar&#8230;" autocomplete="off"><div id="actL" class="cbl"></div></div><button id="roll" onclick="rolar()">Rolar</button></div>
+<div id="ahint" class="sub"></div><div id="arec"></div><div id="ammow" class="hid" style="margin:6px 0">Muni&#231;&#227;o: <select id="ammo" style="width:auto;max-width:100%"></select></div>
+<div><span id="rsum" class="sub"></span> <span id="rinfo" class="sub"></span></div>
+<details><summary class="sub" style="cursor:pointer">Ajustar atributo, habilidade e dificuldade</summary><div class="g g3" style="margin-top:6px"><div>Atributo<select id="ra" onchange="curAct='';$('ahint').textContent='';calc()"></select></div><div>Habilidade<select id="rh" onchange="curAct='';$('ahint').textContent='';calc()"></select></div><div>Dados<input id="rp" type="number" min="1" max="20" value="1" onchange="sumUpd()"></div><div>Dificuldade<select id="rd" onchange="sumUpd()"><option>2<option>3<option>4<option>5<option selected>6<option>7<option>8<option>9<option>10</select></div></div>
+<label><input type="checkbox" id="rm" checked onchange="calc()" style="width:auto"> Aplicar penalidade de Medo (&#8722;1 dado a cada 3 pontos; necessidades graves contam +1)</label><div class="sub">Dif. 3 trivial &#183; 6 padr&#227;o &#183; 9 extrema. Cada dado &#8805; dificuldade &#233; sucesso; cada 1 anula um sucesso. Sem sucessos e com 1 = falha cr&#237;tica.</div></details>
+<div style="margin-top:6px"><button onclick="testeDep()">Teste de Depress&#227;o</button> <button onclick="iniRoll()">Iniciativa</button> <button id="gtb" class="hid" onclick="gtStart()">Teste em grupo</button> <label id="secl" class="hid"><input type="checkbox" id="sec" style="width:auto"> Secreta</label></div></div>
+</div></div></section>
+  <section id="guia" class="hid"></section>
+  <section id="mestre" class="hid"></section>
+  <section id="conta" class="hid"><div class="box" style="max-width:380px"><h3>Trocar senha</h3>
+   <input id="s1" type="password" placeholder="Senha atual"><br><br><input id="s2" type="password" placeholder="Nova senha (m&#237;n. 6)"><p><button onclick="trocar()">Alterar</button> <span id="smsg" class="sub"></span></p></div></section>
+ </main>
+</div>
+<?!= incluir_('Js1') ?>
+<?!= incluir_('Js2') ?>
+<?!= incluir_('Js3') ?></body></html>

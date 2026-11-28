@@ -1,0 +1,181 @@
+<script>
+/* ---- extras: XP, infec\u00e7\u00e3o, clima, barulho, teste em grupo, sess\u00e3o ---- */
+const PERS={dia:['\u2600 Dia',1],entardecer:['\ud83c\udf07 Entardecer',.8],noite:['\ud83c\udf19 Noite',.55],madrugada:['\ud83c\udf0c Madrugada',.5]},CLIM={claro:['Claro',1],chuva:['\ud83c\udf27 Chuva',.85],neblina:['\ud83c\udf2b Neblina',.6]};
+const luzE=()=>Math.max(12,Math.round(ME.c.luz*PERS[ME.c.per||'dia'][1]*CLIM[ME.c.cli||'claro'][1]));
+const NOISE={'Arremessar granada ou molotov':2,'Atirar (curta dist\u00e2ncia)':1,'Atirar (longa dist\u00e2ncia)':1,'Atirar em rajada (fuzil ou submetralhadora)':2,'Arrombar porta':1,'Religar gerador ou energia':1,'Dirigir em fuga':1,'Manobra perigosa':1};
+function mStatus(){const c=ME.c,b=c.bar||0;$('mst').innerHTML='Dia '+(c.dia||1)+' \u00b7 '+PERS[c.per||'dia'][0]+' \u00b7 '+CLIM[c.cli||'claro'][0]+' \u00b7 '+esc(c.nome||'\u2014')+' \u00b7 luz '+luzE()+' m \u00b7 Barulho '+'\u25ae'.repeat(b)+'\u25af'.repeat(5-b)+(b>=3?' <b style="color:#ff8a7a">'+(b>=5?'uma horda est\u00e1 a caminho':'atrai infectados')+'</b>':'')+(c.trava?' \u00b7 mapa travado':'');if(isM()&&b>=4&&tmp.al!==b){tmp.al=b;toast('Barulho alto: considere mover uma horda.')}if(b<4)tmp.al=0}
+function mAdv(){const o=['dia','entardecer','noite','madrugada'],n=o[(o.indexOf(ME.c.per||'dia')+1)%4],q={per:n};if(n==='dia')q.dia=(ME.c.dia||1)+1;mop([{k:'cena',p:q}])}
+const xpBar=()=>cur.d.xp>0?`<div class="box" style="border-color:#e8c040"><b>XP dispon\u00edvel: ${cur.d.xp}</b><div class="sub">Clique no pr\u00f3ximo ponto de um atributo ou habilidade para evoluir. Custo: atributo = n\u00edvel novo \u00d7 4 XP; habilidade = n\u00edvel novo \u00d7 2 XP.</div></div>`:'';
+function progBar(){const d=cur.d;if(cur.npc||cur.dono==='NPC'||d.zb)return'';const p=left(),it=[['foto',(d.img||[])[0]],['nome',d.nome],['conceito',d.conceito],['atributos',p.a<=0],['habilidades',p.h<=0],['vantagens',d.vd.length],['background',(d.bg||'').length>30]],ok=it.filter(x=>x[1]).length,pc=Math.round(ok/it.length*100);if(pc>=100)return'';
+ return `<div class="noprint" style="margin:6px 0"><div class="sub">Ficha ${pc}% completa \u00b7 falta: ${it.filter(x=>!x[1]).map(x=>x[0]).join(', ')}</div><div style="height:6px;background:#000;border:1px solid var(--bd)"><div style="height:100%;width:${pc}%;background:var(--rd)"></div></div></div>`}
+function infBox(){const d=cur.d;if(!isM()||d.zb)return'';return `<div class="box"><h3>\u2623 Infec\u00e7\u00e3o (s\u00f3 o mestre v\u00ea)</h3>${d.inf?`<b>${d.inf.h} h</b> at\u00e9 virar <button onclick="infAdj(-12)">\u221212 h</button> <button onclick="infAdj(12)">+12 h</button> <button onclick="infCure()">Curar</button>`:'<button onclick="infStart()">Iniciar infec\u00e7\u00e3o (72 h)</button>'}<div class="sub">O tempo desconta sozinho a cada "Dia +1". Os jogadores n\u00e3o veem este contador.</div></div>`}
+function infStart(){cur.d.inf={h:72};renderF();dirty()}
+function infAdj(x){cur.d.inf.h=Math.max(0,cur.d.inf.h+x);renderF();dirty()}
+function infCure(){delete cur.d.inf;renderF();dirty()}
+function recRender(){$('arec').innerHTML=rec.map(n=>`<button style="padding:2px 8px;margin:4px 4px 0 0" onclick="pickRec(this.textContent)">${esc(n)}</button>`).join('')}
+function pickRec(n){const a=ACT.find(x=>x[0]===n);if(a)pickAct({a})}
+function gtStart(){const need=+prompt('Quantos sucessos somados o grupo precisa?','3');if(!need)return;mop([{k:'gt',n:curAct||'Teste em grupo',a:$('ra').value,h:$('rh').value,dif:+$('rd').value,need}])}
+function gtRoll(){if(cur.dummy)return toast('Voc\u00ea precisa de uma ficha');const g=ME.gt;$('ra').value=g.a;$('rh').value=g.h;$('rd').value=g.dif;curAct=g.n;calc();rolar(true)}
+function gtRender(){const g=ME.gt,b=$('gt');if(!g){b.classList.add('hid');return}b.classList.remove('hid');const r=Object.values(g.res||{}),tot=r.reduce((t,x)=>t+x.l,0),mine=g.res&&g.res[S.u],n=ME.o.filter(o=>o.t==='pj').length;
+ b.innerHTML=`<h3>Teste em grupo</h3><b>${esc(g.n)}</b> <small>(dif ${g.dif})</small><div class="sub">Todos rolam o pr\u00f3prio teste; os sucessos somam. Precisam de ${g.need}.</div>`+r.map(x=>`<div class="row"><span>${esc(x.n)}</span><span>${esc(x.r)}</span></div>`).join('')+`<div style="margin:6px 0"><b>${tot}/${g.need}</b> sucessos \u00b7 ${r.length}/${n} jogaram</div>`+(isM()?'<button onclick="mop([{k:\'gtend\'}])">Encerrar e anunciar</button>':(mine?'<div class="sub">Voc\u00ea j\u00e1 rolou.</div>':'<button onclick="gtRoll()">Rolar o meu</button>'))}
+async function gXp(id,n){try{await api('xp',{id,n});gPull();poll()}catch(e){toast(e.message)}}
+async function resumo(){try{const r=await api('resumo');$('res').value=r.txt}catch(e){toast(e.message)}}
+async function fimSess(){if(!confirm('Marcar o fim da sess\u00e3o? O pr\u00f3ximo resumo come\u00e7a a partir daqui.'))return;try{await api('sessao');toast('Fim da sess\u00e3o registrado');poll()}catch(e){toast(e.message)}}
+/* ---- jogo: mapa, iniciativa, m\u00fasica, grupo ---- */
+let ME=null,mv=0,vk0=-1,mtimer=null,dual=false,tmp={};const V=[];
+const isM=()=>S.r==='mestre',asPl=v=>v.mode==='prev'||!isM();
+const FC={policia:'#3b6fd4',milicia:'#d47a1e',trafico:'#9b27af',militares:'#2e7d32',sobreviventes:'#c9a227'};
+const MI={horda:'\ud83e\udddf',carro:'\ud83d\ude97',barricada:'\ud83d\udea7',entulho:'\ud83e\uddf1',alagamento:'\ud83c\udf0a',abrigo:'\ud83c\udfe0',farmacia:'\ud83d\udc8a',mercado:'\ud83d\uded2',hospital:'\ud83c\udfe5',posto:'\u26fd',saida:'\ud83c\udfc1',base:'\ud83c\udf96',escola:'\ud83c\udfeb',estacao:'\ud83d\ude89',shopping:'\ud83d\udecd',predio:'\ud83c\udfe2',npc:'\ud83d\udc64',plano:'\ud83d\udccd'};
+const MT={nav:['Navegar',[]],regua:['R\u00e9gua (medir dist\u00e2ncia)',[]],rev:['Revelar \u00e1rea',[]],unrev:['Escurecer \u00e1rea',[]],horda:['Horda de zumbis',[]],obst:['Obst\u00e1culo',['barricada','carro','entulho','alagamento']],poi:['Ponto de interesse',['abrigo','farmacia','mercado','hospital','posto','saida','base','escola','estacao','shopping','predio']],fac:['Fac\u00e7\u00e3o (zona)',['policia','milicia','trafico','militares','sobreviventes']],npc:['NPC / inimigo',[]],plano:['Marcador de plano',[]]};
+const PRE={'Centro e arredores':{Centro:[-22.9111,-43.1759],Lapa:[-22.9132,-43.1796],'Santa Teresa':[-22.9211,-43.1900],'Gl\u00f3ria':[-22.9209,-43.1744],'Pra\u00e7a Mau\u00e1 (Porto)':[-22.8960,-43.1810],'Santos Dumont':[-22.9105,-43.1631],'Rio Comprido':[-22.9220,-43.2060],'S\u00e3o Crist\u00f3v\u00e3o':[-22.8985,-43.2220]},
+'Zona Sul':{Flamengo:[-22.9330,-43.1759],Laranjeiras:[-22.9370,-43.1910],'Cosme Velho':[-22.9400,-43.1990],Botafogo:[-22.9519,-43.1844],Urca:[-22.9547,-43.1658],Copacabana:[-22.9711,-43.1863],Ipanema:[-22.9838,-43.2096],Leblon:[-22.9863,-43.2230],Lagoa:[-22.9715,-43.2105],'G\u00e1vea':[-22.9800,-43.2300],'Jardim Bot\u00e2nico':[-22.9660,-43.2230],'S\u00e3o Conrado':[-22.9990,-43.2760]},
+'Zona Norte':{Tijuca:[-22.9253,-43.2325],'Maracan\u00e3':[-22.9122,-43.2302],'Vila Isabel':[-22.9160,-43.2470],'Graja\u00fa':[-22.9250,-43.2640],'M\u00e9ier':[-22.9030,-43.2780],Bonsucesso:[-22.8630,-43.2550],Ramos:[-22.8520,-43.2570],Olaria:[-22.8460,-43.2640],Penha:[-22.8420,-43.2750],'Cidade Universit\u00e1ria':[-22.8590,-43.2310],'Ilha do Governador':[-22.8190,-43.1870],'Gale\u00e3o':[-22.8100,-43.2506],'Iraj\u00e1':[-22.8310,-43.3320],Madureira:[-22.8730,-43.3382],Pavuna:[-22.8060,-43.3640]},
+'Zona Oeste':{'Barra da Tijuca':[-23.0004,-43.3659],Recreio:[-23.0140,-43.4650],'Jacarepagu\u00e1 (Taquara)':[-22.9240,-43.3620],Realengo:[-22.8760,-43.4300],Bangu:[-22.8750,-43.4650],'Campo Grande':[-22.9033,-43.5619],'Santa Cruz':[-22.9170,-43.6830],Guaratiba:[-23.0680,-43.5930],'Alto da Boa Vista':[-22.9650,-43.2830]}};
+const mdist=(a,b)=>{const t=Math.PI/180,dl=(b[0]-a[0])*t,dg=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dg/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const TB=[['nav','\u270b','Navegar'],['regua','\ud83d\udccf','R\u00e9gua'],['rev','\ud83d\udca1','Revelar \u00e1rea'],['unrev','\ud83c\udf11','Escurecer \u00e1rea'],['gerar','\u2728','Gerar cen\u00e1rio'],['horda','\ud83e\udddf','Horda'],['obst','\ud83d\udea7','Obst\u00e1culo'],['poi','\ud83d\udccd','Ponto de interesse'],['fac','\u2694','Fac\u00e7\u00e3o'],['npc','\ud83d\udc64','NPC'],['plano','\u270e','Marcador de plano'],['limpar','\ud83e\uddf9','Limpar \u00e1rea']];
+function buildBar(){const M=isM(),pre=Object.keys(PRE).map(z=>`<optgroup label="${z}">${Object.keys(PRE[z]).map(b=>`<option>${b}</option>`).join('')}</optgroup>`).join('');
+ $('mbar').innerHTML=`<div class="tbar">${TB.filter(t=>M||['nav','regua','plano'].includes(t[0])).map(t=>`<button class="tb" id="tb_${t[0]}" title="${t[2]}" onclick="mTool('${t[0]}')">${t[1]}</button>`).join('')}</div><input type="hidden" id="mtool" value="nav"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span id="mtl" class="sub"></span><select id="msub" style="width:auto"></select><select id="mint" class="hid" style="width:auto"><option value="leve">Leve</option><option value="medio" selected>M\u00e9dio</option><option value="pesado">Pesado</option></select>${M?'<label id="mradw" class="sub">Raio <input id="mrad" type="range" min="20" max="200" value="60" style="width:110px"></label>':''}</div>`+(M?`<details class="cfg"><summary>Ajustes da cena</summary><div class="g g3" style="margin-top:6px"><select id="mpre" onchange="mPre()"><option value="">Ir para o bairro\u2026</option>${pre}</select><button onclick="mCena()">Definir cena aqui</button><label>Luz (m) <input id="mluz" type="range" min="20" max="150" value="50" onchange="mop([{k:'cena',p:{luz:+this.value}}])"></label></div><div style="margin-top:6px"><label><input type="checkbox" id="mrast" style="width:auto" onchange="mFlag()"> Marcar trilha</label> <label><input type="checkbox" id="mtrv" style="width:auto" onchange="mFlag()"> Travar jogadores</label> <label><input type="checkbox" id="mdual" style="width:auto" onchange="mDual()"> Vis\u00e3o dupla</label> <button onclick="mop([{k:'fog'}])">Escurecer tudo</button> <button onclick="mop([{k:'cena',p:{dia:(ME.c.dia||1)+1}}])">Dia +1</button> <select id="mper" style="width:auto" onchange="mop([{k:'cena',p:{per:this.value}}])"><option value="dia">\u2600 Dia</option><option value="entardecer">\ud83c\udf07 Entardecer</option><option value="noite">\ud83c\udf19 Noite</option><option value="madrugada">\ud83c\udf0c Madrugada</option></select> <select id="mcli" style="width:auto" onchange="mop([{k:'cena',p:{cli:this.value}}])"><option value="claro">Claro</option><option value="chuva">\ud83c\udf27 Chuva</option><option value="neblina">\ud83c\udf2b Neblina</option></select> <button onclick="mAdv()">Avan\u00e7ar per\u00edodo</button> <button onclick="mop([{k:'bar',v:0}])">Silenciar</button></div></details>`:'');
+ if(M)$('gen').innerHTML=`<h3>Cen\u00e1rio r\u00e1pido</h3><div class="sub">Monta um local inteiro ao redor do grupo.</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><select id="gtpl" style="width:auto">${Object.keys(TPL).map(k=>`<option value="${k}">${TPL[k].n}</option>`).join('')}</select><select id="gint" style="width:auto"><option value="leve">Leve</option><option value="medio" selected>M\u00e9dio</option><option value="pesado">Pesado</option></select><button onclick="genQuick()">Gerar</button><button onclick="clrAll()">Limpar tudo</button></div>`;
+ mTool('nav')}
+function mTool(k){$('mtool').value=k;document.querySelectorAll('.tb').forEach(b=>b.classList.toggle('on',b.id==='tb_'+k));const t=TB.find(x=>x[0]===k);$('mtl').textContent=t?t[2]:'';mSub()}
+function mSub(){const t=$('mtool').value,g=t==='gerar',s=g?Object.keys(TPL).map(k=>`<option value="${k}">${TPL[k].n}</option>`).join(''):(MT[t]?MT[t][1]:[]).map(x=>`<option>${x}</option>`).join('');$('msub').innerHTML=s;$('msub').style.display=s?'':'none';if($('mint'))$('mint').classList.toggle('hid',!g);if($('mradw'))$('mradw').style.display=['rev','unrev','fac','gerar','limpar'].includes(t)?'':'none';tmp.ra=tmp.rb=null;V.forEach(v=>v.rl.clearLayers())}
+function mPre(){const b=$('mpre').value;for(const z in PRE)if(b&&PRE[z][b])V[0].map.setView(PRE[z][b],17)}
+function mCena(){const c=V[0].map.getCenter();mop([{k:'cena',p:{ll:[c.lat,c.lng],z:V[0].map.getZoom(),nome:$('mpre').value||'Cena'}}])}
+function mFlag(){mop([{k:'cena',p:{trilha:$('mrast').checked,trava:$('mtrv').checked}}])}
+function mDual(){dual=$('mdual').checked;$('mbox2').classList.toggle('hid',!dual);$('mwrap').classList.toggle('dual',dual);setTimeout(()=>{V.forEach(v=>v.map.invalidateSize());if(dual){V[1].map.setView(V[0].map.getCenter(),V[0].map.getZoom(),{animate:false});mRender()}},100)}
+function mkView(id,mode){const prev=mode==='prev',map=L.map(id,prev?{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false}:{zoomSnap:.5}).setView([-22.9111,-43.1759],17);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'\u00a9 OpenStreetMap'}).addTo(map);map.createPane('zonas').style.zIndex=460;
+ const fc=document.createElement('canvas');fc.style.cssText='position:absolute;left:0;top:0;pointer-events:none;z-index:450';map.getContainer().appendChild(fc);
+ const v={id,mode,map,fc,layer:L.layerGroup().addTo(map),rl:L.layerGroup().addTo(map)};
+ if(!prev)map.on('click',ev=>mClick(ev,v));map.on('move zoomend resize',()=>fogDraw(v));
+ if(!prev)map.on('moveend',()=>{const p=V.find(x=>x.mode==='prev');if(p&&dual)p.map.setView(map.getCenter(),map.getZoom(),{animate:false})});
+ V.push(v);return v}
+async function mapOpen(){if(typeof L==='undefined'){$('mbox').innerHTML='<div class="sub" style="padding:10px">A biblioteca do mapa (Leaflet) n\u00e3o carregou. Verifique a conex\u00e3o.</div>';return}
+ if(!V.length){buildBar();mkView('mbox','cmd');if(isM())mkView('mbox2','prev')}
+ setTimeout(()=>V.forEach(v=>v.map.invalidateSize()),80);await mPull(true);clearInterval(mtimer);mtimer=setInterval(()=>{if(!$('jogo').classList.contains('hid'))mPull(false)},3000)}
+async function mPull(force){try{const r=await api('mapa',{v:force?0:mv});if(r.same)return;ME=r.e;mv=ME.v;if(force||(!isM()&&ME.c.vk!==vk0))V[0].map.setView(ME.c.ll,ME.c.z);vk0=ME.c.vk;if(isM()&&$('mluz')){$('mluz').value=ME.c.luz;$('mrast').checked=ME.c.trilha!==false;$('mtrv').checked=!!ME.c.trava;$('mper').value=ME.c.per||'dia';$('mcli').value=ME.c.cli||'claro'}mRender()}catch(e){$('mst').textContent=e.message}}
+async function mop(ops){try{const r=await api('mapaOp',{ops});ME=r.e;mv=ME.v;mRender()}catch(e){toast(e.message);mPull(true)}}
+function mClick(ev,v){const t=$('mtool').value,sub=$('msub').value,ll=[ev.latlng.lat,ev.latlng.lng],r=isM()?(+$('mrad').value||60):60;if(t==='nav')return;if(t==='gerar')return genScene(ll,sub,$('mint').value,r);if(t==='limpar'){if(confirm('Remover tudo (menos os jogadores) num raio de '+r+' m?'))mop([{k:'clr',c:[ll[0],ll[1],r]}]);return}
+ if(t==='regua'){const a=tmp.ra;if(!a||tmp.rb){tmp.ra=ll;tmp.rb=null;V.forEach(x=>x.rl.clearLayers());L.circleMarker(ll,{radius:4,color:'#ff6a5a'}).addTo(v.rl);return}tmp.rb=ll;const d=Math.round(mdist(a,ll));tmp.dist=d;L.polyline([a,ll],{color:'#ff6a5a',dashArray:'4 6'}).addTo(v.rl).bindTooltip(d+' m \u00b7 \u2248 '+Math.max(1,Math.round(d/84))+' min a p\u00e9',{permanent:true}).openTooltip();return}
+ if(t==='rev')return mop([{k:'rev',c:[ll[0],ll[1],r]}]);if(t==='unrev')return mop([{k:'hide',c:[ll[0],ll[1],r]}]);
+ const o={ll,t:t==='fac'?'faccao':t,s:sub};
+ if(t==='horda'){const x=(prompt('B\u00e1sicos, recentes, obesos (ex.: 5,2,1)','5,0,0')||'').split(',').map(Number);if(x.length!==3||x.some(isNaN))return;Object.assign(o,{b:x[0],rc:x[1],ob:x[2]})}
+ if(t==='npc'||t==='plano'){const n=prompt(t==='npc'?'Nome do NPC ou inimigo':'Texto do marcador (curto)','');if(n==null)return;o.n=n}
+ if(t==='fac'){o.rad=r*3;o.n=prompt('Nome da fac\u00e7\u00e3o ou \u00e1rea',sub)||sub}
+ mop([{k:'add',o}])}
+function mObj(id,a){const o=ME.o.find(x=>x.id===id);if(!o)return;V[0].map.closePopup();
+ if(a==='del')return mop([{k:'del',id}]);if(a==='hid')return mop([{k:'upd',id,p:{hid:!o.hid}}]);if(a==='known')return mop([{k:'upd',id,p:{known:!o.known}}]);
+ if(a==='ren'){const n=prompt('Nome',o.n||'');if(n!=null)mop([{k:'upd',id,p:{n}}])}
+ if(a==='cnt'){const x=(prompt('B\u00e1sicos, recentes, obesos (ex.: 5,2,1)',[o.b,o.rc,o.ob].join(','))||'').split(',').map(Number);if(x.length===3&&!x.some(isNaN))mop([{k:'upd',id,p:{b:x[0],rc:x[1],ob:x[2]}}])}}
+function popup(o){const b=(a,t)=>`<button onclick="mObj('${o.id}','${a}')">${t}</button> `,M=isM();let h='<b>'+esc(o.n||o.s||o.t)+'</b><br>';
+ if(M){if(o.t!=='pj'&&o.t!=='faccao')h+=b('hid',o.hid?'Mostrar aos jogadores':'Ocultar dos jogadores');if(o.t==='faccao')h+=b('known',o.known?'Esconder dos jogadores':'Revelar aos jogadores');if(o.t==='horda')h+=b('cnt','Quantidades');if(o.t!=='pj')h+=b('ren','Renomear')}
+ if(o.t!=='pj')h+=b('del','Remover');return h}
+function iconFor(o){let h;if(o.t==='pj')h=`<div class="tk"><span class="av" data-f="${esc(o.f||'')}" data-n="${esc(o.n)}"></span><b>${esc(o.n)}</b></div>`;
+ else if(o.t==='horda')h=`<div class="tk">\ud83e\udddf<b>${o.b||0}\u00b7${o.rc||0}\u00b7${o.ob||0}</b></div>`;else h=`<div class="tk">${MI[o.s]||MI[o.t]||'\u2754'}<b>${esc(o.n||o.s||'')}</b></div>`;
+ return L.divIcon({className:'',html:h,iconSize:[80,52],iconAnchor:[40,22]})}
+function drawView(v){const e=ME,pv=asPl(v),luz=luzE(),own=S.u,ids=[];v.layer.clearLayers();
+ const lit=ll=>e.r.some(c=>mdist(ll,c)<=c[2])||e.o.some(t=>t.t==='pj'&&mdist(ll,t.ll)<=luz);
+ e.o.forEach(o=>{if(pv&&!(o.t==='pj'||o.t==='plano'||(!o.hid&&(o.t==='faccao'?o.known:lit(o.ll)))))return;
+  if(o.t==='faccao'){const z=L.circle(o.ll,{radius:o.rad||150,color:FC[o.s]||'#888',weight:2,dashArray:'6 6',fillOpacity:.12,pane:'zonas'}).addTo(v.layer);z.bindTooltip((o.n||o.s)+(isM()&&!pv&&!o.known?' (oculta)':''),{permanent:true,direction:'center',className:'zt'});if(isM()&&!pv)z.bindPopup(popup(o));return}
+  const drag=v.mode==='cmd'&&(isM()||((o.t==='pj'||o.t==='plano')&&o.u===own&&!e.c.trava));if(o.f)ids.push(o.f);
+  const m=L.marker(o.ll,{icon:iconFor(o),draggable:drag,opacity:o.hid&&!pv?.5:1}).addTo(v.layer);
+  if(drag){m.on('drag',()=>{const q=m.getLatLng();o.ll=[q.lat,q.lng];V.forEach(fogDraw)});m.on('dragend',()=>{const q=m.getLatLng();mop([{k:'move',id:o.id,ll:[q.lat,q.lng]}])})}
+  if(v.mode==='cmd'&&(isM()||(o.t==='plano'&&o.u===own)))m.bindPopup(popup(o))});
+ fogDraw(v);return ids}
+function mRender(){if(!ME||!V.length)return;let ids=[];V.forEach(v=>{ids=ids.concat(drawView(v))});paintAV();loadAV(ids).then(paintAV);
+ mStatus();iniRender();gtRender();vehRender();musRender();asstRender();stBadge();strip()}
+function fogDraw(v){const e=ME;if(!e||!v.map)return;const sz=v.map.getSize(),c=v.fc;c.width=sz.x;c.height=sz.y;const x=c.getContext('2d'),pl=asPl(v),z=v.map.getZoom();
+ x.fillStyle=pl?'#000':'rgba(2,0,0,.5)';x.fillRect(0,0,sz.x,sz.y);x.globalCompositeOperation='destination-out';
+ const hole=(ll,m,a)=>{const p=v.map.latLngToContainerPoint([ll[0],ll[1]]),r=m/(156543.03392*Math.cos(ll[0]*Math.PI/180)/Math.pow(2,z)),g=x.createRadialGradient(p.x,p.y,r*.5,p.x,p.y,r);g.addColorStop(0,'rgba(0,0,0,'+a+')');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill()};
+ e.r.forEach(q=>hole(q,q[2],pl?.45:.8));e.o.forEach(o=>{if(o.t==='pj')hole(o.ll,luzE(),1)})}
+/* iniciativa */
+function iniRoll(){if(cur.dummy)return toast('Selecione uma ficha em "Rolar como"');const d=cur.d;mop([{k:'ini',n:d.nome||'?',b:d.a.destreza+d.a.percepcao}])}
+function iniRender(){const i=ME.i||{l:[],a:0,rd:1},M=isM();$('ini').innerHTML='<h3>Iniciativa'+(i.l.length?' \u00b7 rodada '+i.rd:'')+'</h3>'+(i.l.length?i.l.map((x,k)=>`<div class="row" style="${k===i.a?'background:#3a0e0e':''}"><span>${k===i.a?'\u25b6 ':''}${esc(x.n)}</span><span>${x.v}${M?` <button onclick="mop([{k:'idel',id:'${x.id}'}])" style="padding:0 6px">\u2715</button>`:''}</span></div>`).join(''):'<div class="sub">Sem combate. Use "Rolar iniciativa" na rolagem.</div>')+(M?'<div style="margin-top:6px"><button onclick="mop([{k:\'inext\'}])">Pr\u00f3ximo turno</button> <button onclick="mop([{k:\'iclr\'}])">Encerrar</button></div>':'')}
+/* ---- muni\u00e7\u00e3o e ve\u00edculos ---- */
+function ammoList(){return cur.d.inv.map((x,i)=>[x,i]).filter(x=>isAm(x[0])&&x[0].q>0)}
+function ammoUI(){const w=$('ammow');if(!w)return;const show=!cur.dummy&&!cur.d.zb&&!isM()&&$('rh').value==='fogo';w.classList.toggle('hid',!show);if(!show)return;const keep=$('ammo').value,l=ammoList();$('ammo').innerHTML=l.map(x=>`<option value="${x[1]}">${esc(x[0].n)} (${x[0].q})</option>`).join('')||'<option value="">Sem muni\u00e7\u00e3o</option>';if(keep)$('ammo').value=keep}
+function ammoPick(){if(cur.dummy||cur.d.zb||isM()||locked()||$('rh').value!=='fogo')return null;const l=ammoList();if(!l.length){toast('Sem muni\u00e7\u00e3o! Procure mais ou troque de a\u00e7\u00e3o.');return false}const p=l.find(x=>String(x[1])===$('ammo').value)||l[0];return{i:p[1],n:Math.min(p[0].q,/rajada/i.test(curAct)?4:1)}}
+function ammoSpend(a){const e=cur.d.inv[a.i];if(!e)return;e.q-=a.n;if(e.q<1)cur.d.inv.splice(a.i,1);dirty();strip();ammoUI();if(fsub==='equip')renderF()}
+const VP={carro:['Carro popular',45,12,5,250],suv:['SUV',60,8,5,400],van:['Van',70,7,9,800],moto:['Moto',15,25,2,20],caminhonete:['Caminhonete',75,6,3,1000],caminhao:['Caminh\u00e3o',200,3,3,3000]};
+const VDS=['Em ordem','Arranh\u00f5es: sem efeito','Danificado: \u22121 dado ao dirigir','Falhando: fugir tem +1 de dificuldade','Pane: n\u00e3o anda (Mec\u00e2nica dif 7)','Quase destru\u00eddo (Mec\u00e2nica dif 9)','Destru\u00eddo'];
+const vpen=()=>{const v=ME&&ME.vh;return v&&$('rh').value==='dirigir'&&v.d>=2?1:0};
+function vehBlock(){const v=ME&&ME.vh;if(isM()||!v||$('rh').value!=='dirigir')return'';if(v.c<=0)return'O ve\u00edculo est\u00e1 sem combust\u00edvel.';if(v.d>=4)return'O ve\u00edculo est\u00e1 quebrado: conserte antes (Mec\u00e2nica).';return''}
+function vehRender(){const v=ME.vh,b=$('vei'),M=isM();if(!v&&!M){b.classList.add('hid');return}b.classList.remove('hid');
+ if(!v){b.innerHTML='<h3>Ve\u00edculo do grupo</h3><div class="sub">Crie um ve\u00edculo para controlar combust\u00edvel, lugares e dano.</div>'+Object.keys(VP).map(k=>`<button onclick="vehNew('${k}')">${VP[k][0]}</button> `).join('');return}
+ const pc=Math.round(v.c/v.l*100);
+ b.innerHTML=`<h3>\ud83d\ude97 ${esc(v.n)}</h3><div class="sub">Combust\u00edvel ${v.c} / ${v.l} L \u00b7 autonomia \u2248 ${Math.round(v.c*v.k)} km (${v.k} km/L)</div><div class="bar"><div style="width:${pc}%;background:${pc<20?'#b01818':pc<50?'#c9a227':'#2e7d32'}"></div></div><div>Dano: ${sq2('',6,'',v.d,true)} <b>${v.d}/6</b></div><div class="sub">${VDS[v.d]}</div><div class="sub">${v.v} lugares \u00b7 porta-malas ${v.m} kg (o que est\u00e1 no ve\u00edculo n\u00e3o conta na sua carga)</div>`+(M?`<p><button onclick="vehKm()">Rodar km</button> <button onclick="vehAb()">Abastecer</button> <button onclick="vehD(1)">Dano +1</button> <button onclick="vehD(-1)">Reparar \u22121</button> <button onclick="if(confirm('Remover o ve\u00edculo?'))mop([{k:'vhdel'}])">Remover</button></p>`:'')}
+function vehNew(k){const p=VP[k];mop([{k:'vh',p:{n:p[0],t:k,l:p[1],c:p[1],k:p[2],v:p[3],m:p[4],d:0}}])}
+function vehKm(){const d=Math.round((tmp.dist||0)/100)/10,x=prompt('Quantos km? (em tr\u00e2nsito parado, some 50%)',d||'5');if(x==null)return;mop([{k:'vhkm',km:parseFloat(String(x).replace(',','.'))||0}])}
+function vehAb(){const x=prompt('Quantos litros?','5');if(x==null)return;mop([{k:'vhab',l:parseFloat(String(x).replace(',','.'))||0}])}
+function vehD(x){mop([{k:'vh',p:{d:Math.max(0,Math.min(6,ME.vh.d+x))}}])}
+
+/* ---- assistente do mestre, v\u00edcios, layout ---- */
+const RND=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const TPL={
+mercado:{n:'Supermercado',poi:['mercado','Supermercado'],ob:{carro:[2,4],barricada:[1,2],entulho:[0,1]},hz:[1,2],npc:[['Sobrevivente assustado',0,1]]},
+farmacia:{n:'Farm\u00e1cia',poi:['farmacia','Farm\u00e1cia'],ob:{carro:[0,1],barricada:[1,1]},hz:[1,1],npc:[]},
+hospital:{n:'Hospital',poi:['hospital','Hospital'],ob:{carro:[2,3],entulho:[1,2],barricada:[1,2]},hz:[2,3],npc:[['M\u00e9dico sobrevivente',0,1]]},
+posto:{n:'Posto de gasolina',poi:['posto','Posto'],ob:{carro:[3,5]},hz:[1,1],npc:[['Frentista escondido',0,1]]},
+rua:{n:'Rua bloqueada',poi:null,ob:{carro:[4,6],barricada:[2,3],entulho:[1,2]},hz:[1,2],npc:[]},
+alagado:{n:'Rua alagada',poi:null,ob:{alagamento:[2,4],carro:[3,5]},hz:[1,2],npc:[]},
+condominio:{n:'Condom\u00ednio',poi:['predio','Condom\u00ednio'],ob:{barricada:[2,3],carro:[1,2]},hz:[1,1],npc:[['Morador armado',1,3]]},
+escola:{n:'Escola',poi:['escola','Escola'],ob:{entulho:[1,2],barricada:[1,1]},hz:[2,2],npc:[['Professor sobrevivente',0,1]]},
+estacao:{n:'Esta\u00e7\u00e3o de trem',poi:['estacao','Esta\u00e7\u00e3o'],ob:{entulho:[2,3]},hz:[2,3],npc:[]},
+shopping:{n:'Shopping',poi:['shopping','Shopping'],ob:{barricada:[2,3],carro:[2,3]},hz:[3,4],npc:[['Sobrevivente',1,3]]},
+base:{n:'Base militar',poi:['base','Base militar'],ob:{barricada:[3,4],carro:[2,3]},hz:[2,3],npc:[['Soldado',1,3]],fac:['militares','Militares',1.4]}};
+const offs=(c,mn,mx)=>{const a=Math.random()*6.283,d=mn+Math.random()*(mx-mn);return[c[0]+d*Math.cos(a)/111320,c[1]+d*Math.sin(a)/(111320*Math.cos(c[0]*Math.PI/180))]};
+const rndTpl=()=>{const k=Object.keys(TPL);return k[RND(0,k.length-1)]};
+function grpC(){const p=ME.o.filter(o=>o.t==='pj');return p.length?[p.reduce((s,o)=>s+o.ll[0],0)/p.length,p.reduce((s,o)=>s+o.ll[1],0)/p.length]:ME.c.ll}
+async function genScene(c,key,inten,r){const T=TPL[key]||TPL.rua,f={leve:.6,medio:1,pesado:1.6}[inten]||1,cp={leve:[3,0,0],medio:[5,2,0],pesado:[8,3,2]}[inten]||[5,2,0],ops=[],add=o=>ops.push({k:'add',o});
+ if(T.poi)add({t:'poi',s:T.poi[0],n:T.poi[1],ll:c});if(T.fac)add({t:'faccao',s:T.fac[0],n:T.fac[1],ll:c,rad:Math.round(r*T.fac[2])});
+ Object.keys(T.ob).forEach(s=>{const q=T.ob[s],n=Math.max(q[0]?1:0,Math.round(RND(q[0],q[1])*f));for(let i=0;i<n;i++)add({t:'obst',s,ll:offs(c,r*.2,r)})});
+ for(let i=0,n=Math.max(1,Math.round(RND(T.hz[0],T.hz[1])*f));i<n;i++)add({t:'horda',ll:offs(c,r*.3,r),b:Math.max(1,Math.round(cp[0]*(.6+Math.random()*.8))),rc:Math.round(cp[1]*Math.random()*1.5),ob:Math.round(cp[2]*Math.random()),hid:true});
+ T.npc.forEach(x=>{const n=RND(x[1],x[2]);for(let i=0;i<n;i++)add({t:'npc',n:x[0],ll:offs(c,r*.1,r*.7),hid:true})});
+ for(let i=0;i<ops.length;i+=30)await mop(ops.slice(i,i+30));toast('Cen\u00e1rio gerado: '+T.n+' ('+ops.length+' objetos)')}
+function genHorda(c){const b=ME.c.bar||0;mop([{k:'add',o:{t:'horda',ll:offs(c,70,130),b:3+b*2,rc:b>=4?2:0,ob:b>=5?1:0,hid:true}}])}
+function genObst(c,s,n){const ops=[];for(let i=0;i<n;i++)ops.push({k:'add',o:{t:'obst',s,ll:offs(c,40,110)}});mop(ops)}
+function genQuick(){genScene(grpC(),$('gtpl').value,$('gint').value,90)}
+function clrAll(){if(confirm('Remover tudo (menos os jogadores) do mapa?'))mop([{k:'clr',c:[ME.c.ll[0],ME.c.ll[1],50000]}])}
+const EVT=[['Um alarme de carro dispara ao longe e n\u00e3o para.','bar',1],['Um c\u00e3o late sem parar e atrai infectados.','bar',2],['Come\u00e7a a chover forte.','cli','chuva'],['A neblina desce r\u00e1pido sobre a rua.','cli','neblina'],['O c\u00e9u escurece: o per\u00edodo avan\u00e7a.','per'],['Passos arrastados atr\u00e1s do grupo: uma horda pequena os segue.','horda'],['Um inc\u00eandio bloqueia a rota \u00e0 frente.','obst','entulho'],['Carros abandonados fecham a rua \u00e0 frente.','obst','carro'],['Um grito pedindo ajuda vem de um pr\u00e9dio pr\u00f3ximo.'],['Um helic\u00f3ptero sobrevoa a cidade e some.'],['O r\u00e1dio capta um chamado de socorro e depois s\u00f3 est\u00e1tica.'],['Um carro abandonado tem as chaves no contato e pouco combust\u00edvel.'],['Um sobrevivente ferido pede ajuda e esconde algo.'],['Saqueadores armados aparecem ao longe.'],['Uma loja intacta aparece, mas a porta est\u00e1 trancada.'],['Um cheiro de podrid\u00e3o sai de um bueiro pr\u00f3ximo.']];
+function evtRoll(){tmp.ev=EVT[RND(0,EVT.length-1)];asstRender()}
+function evtApply(){const x=tmp.ev,c=grpC();if(x[1]==='bar')mop([{k:'bar',v:Math.min(5,(ME.c.bar||0)+x[2])}]);else if(x[1]==='cli')mop([{k:'cena',p:{cli:x[2]}}]);else if(x[1]==='per')mAdv();else if(x[1]==='horda')genHorda(c);else if(x[1]==='obst')genObst(c,x[2],x[2]==='carro'?3:2)}
+async function evtNarrar(){try{await api('msg',{txt:tmp.ev[0],narra:true,pers:'Mestre'});poll()}catch(e){toast(e.message)}}
+function asstDo(i){if(tmp.A&&tmp.A[i])tmp.A[i]()}
+function asstRender(){if(!isM()||!ME||!$('asst'))return;const e=ME,c=grpC(),A=[];tmp.A=[];
+ const add=(txt,lbl,fn)=>A.push(`<div class="row" style="gap:8px"><span>${txt}</span>${fn?`<button onclick="asstDo(${tmp.A.push(fn)-1})">${lbl}</button>`:''}</div>`);
+ if(!e.o.filter(o=>o.t!=='pj'&&o.t!=='plano'&&mdist(c,o.ll)<150).length)add('A \u00e1rea ao redor do grupo est\u00e1 vazia.','Gerar cen\u00e1rio',()=>genScene(c,rndTpl(),'medio',90));
+ if((e.c.bar||0)>=3)add('Barulho '+e.c.bar+'/5: uma horda se aproxima.','Colocar horda',()=>genHorda(c));
+ if(e.vh&&e.vh.c/e.vh.l<.2)add('Combust\u00edvel baixo ('+e.vh.c+' L).','Carros para sifonar',()=>genObst(c,'carro',3));
+ (tmp.G||[]).forEach(x=>{const n=esc(x.nome||x.dono);if(x.medo>=7)add(n+' est\u00e1 com Medo '+x.medo+': uma cena de la\u00e7o ou calma ajuda.');if(x.dep>=3)add(n+' com Depress\u00e3o '+x.dep+': cuidado com a mesa.');if(x.inf===0)add(n+': a infec\u00e7\u00e3o chegou a 0 h.')});
+ if(e.gt)add('Teste em grupo em andamento ('+Object.keys(e.gt.res).length+' jogaram).');
+ if(!A.length)A.push('<div class="sub">Tudo calmo. Sorteie um evento para animar a cena.</div>');
+ $('asst').innerHTML='<h3>Assistente</h3>'+A.join('')+'<div style="margin-top:6px"><button onclick="evtRoll()">\ud83c\udfb2 Sortear evento</button></div>'+(tmp.ev?`<div class="ex" style="margin-top:8px">${esc(tmp.ev[0])}<br><button onclick="evtNarrar()">Narrar para todos</button> ${tmp.ev[1]?'<button onclick="evtApply()">Aplicar efeito</button>':''}</div>`:'')}
+function stab(x){tmp.st=x;['chat','cena','mus','mest'].forEach(k=>{const p=$('sp_'+k),b=$('st_'+k);if(p)p.classList.toggle('hid',k!==x);if(b)b.classList.toggle('on',k===x)});if(x==='chat'){$('st_chat').textContent='Chat';$('chat').scrollTop=1e9}if(x==='cena')$('st_cena').textContent='Cena'}
+function stBadge(){const e=ME,b=$('st_cena');if(!b)return;const li=e.i&&e.i.l.length,has=li||e.gt||e.vh;b.textContent='Cena'+(has&&tmp.st!=='cena'?' \u25cf':'');
+ if(!isM()){if(e.gt&&!tmp.g1){tmp.g1=1;stab('cena')}if(!e.gt)tmp.g1=0;if(li&&!tmp.i1){tmp.i1=1;stab('cena')}if(!li)tmp.i1=0}}
+async function dupF(id){try{await flush();const r=await api('ficha',{id}),dd=JSON.parse(r.f.dados);dd.nome=(dd.nome||'NPC')+' (c\u00f3pia)';delete dd.img;delete dd.av;if(dd.dz!=null)dd.dz=0;cur={id:null,bloq:false,npc:true,d:fix(dd)};await salvar(false);toast('Ficha duplicada');renderM()}catch(e){toast(e.message)}}
+async function delF(id){if(!confirm('Excluir esta ficha? N\u00e3o d\u00e1 para desfazer.'))return;try{if(cur&&cur.id===id){clearTimeout(svt);svt=null}await api('fichaDel',{id});if(cur&&cur.id===id){cur=dummy();renderF()}renderM();msLoad()}catch(e){toast(e.message)}}
+const VICN={vicio:'Cigarro',vic_choc:'Chocolate e doces',vic_alc:'\u00c1lcool',vic_ilic:'Subst\u00e2ncias'},VL=['Em dia','Inquieto','Irritado','Em abstin\u00eancia','Crise'];
+const VR=[[/cigarro|charuto/i,'vicio'],[/cacha\u00e7a|cerveja|vinho|u\u00edsque|vodka/i,'vic_alc'],[/chocolate|bombom/i,'vic_choc'],[/maconha|coca\u00edna|crack|ecstasy|ansiol\u00edtico|opioide/i,'vic_ilic']];
+function hj(){const d=cur.d;return d.hoje=d.hoje||{agua:0,por:0,vic:{},al:{}}}
+function hjd(){const h=hj();return(h.agua||h.por)?{a:Math.min(6,Math.round(h.agua)),p:Math.min(4,Math.round(h.por))}:{a:3,p:2}}
+function vicAct(){const d=cur.d;return[...new Set((d.vd||[]).filter(x=>VICN[x]).concat(d.vicx||[]))]}
+const vicX=()=>cur&&cur.d?(vicAct().some(v=>((cur.d.vic||{})[v]||0)>=3)?1:0):0;
+function vicp(){const d=cur.d,l=Math.max(0,...vicAct().map(v=>(d.vic||{})[v]||0));return l>=3?2:l>=2?1:0}
+function useInfo(i){const n=i.n,c=i.c||catOf(n),r={};let m=/\((\d+|\u00bd|\u00bc) por(?:\u00e7\u00e3o|\u00e7\u00f5es)/.exec(n);if(m)r.por=m[1]==='\u00bd'?.5:m[1]==='\u00bc'?.25:+m[1];
+ m=/conta como ([\d,.]+) L/.exec(n);if(m)r.l=parseFloat(m[1].replace(',','.'));else if(c==='\u00c1gua'&&(m=/(\d+(?:[.,]\d+)?)\s*(ml|L)\b/i.exec(n)))r.l=m[2].toLowerCase()==='ml'?parseFloat(m[1])/1000:parseFloat(m[1].replace(',','.'));
+ if(/Leite longa vida/.test(n))r.l=.5;VR.forEach(x=>{if(x[0].test(n))r.v=x[1]});if(/Caf\u00e9|Energ\u00e9tico/i.test(n))r.cans=1;
+ return(r.por||r.l||r.v||r.cans)?r:null}
+const useBtn=(i,k,dis)=>useInfo(i)?` <button ${dis} onclick="invUse(${k})">Usar</button>`:'';
+function invUse(k){if(locked())return toast('Ficha bloqueada pelo mestre');const d=cur.d,it=d.inv[k],u=it&&useInfo(it);if(!u)return;const h=hj(),m=[];d.vic=d.vic||{};
+ if(u.por){h.por+=u.por;m.push('+'+u.por+' por\u00e7\u00e3o')}if(u.l){h.agua+=u.l;m.push('+'+u.l+' L de \u00e1gua')}
+ if(u.v){h.vic[u.v]=true;if(vicAct().includes(u.v)&&(d.vic[u.v]||0)>0){d.vic[u.v]=0;m.push('abstin\u00eancia zerada')}if(!h.al[u.v]){h.al[u.v]=1;if(d.medo>0){d.medo--;m.push('Medo \u22121')}}}
+ if(u.cans&&!h.al.cafe){h.al.cafe=1;if(d.sono>0){d.sono--;m.push('Cansa\u00e7o \u22121')}}
+ it.q--;if(it.q<1)d.inv.splice(k,1);toast('Usou '+it.n.replace(/ \(.*$/,'')+(m.length?': '+m.join(', '):''));renderF();dirty();strip()}
+function vicDia(){const d=cur.d,h=hj();d.vic=d.vic||{};d.uso=d.uso||{};vicAct().forEach(v=>{d.vic[v]=h.vic[v]?0:Math.min(4,(d.vic[v]||0)+1)});
+ Object.keys(h.vic).forEach(v=>{if(!vicAct().includes(v)){d.uso[v]=(d.uso[v]||0)+1;if(d.uso[v]>=3){d.vicx=(d.vicx||[]).concat(v);d.vic[v]=0;toast('Voc\u00ea criou depend\u00eancia: '+VICN[v])}}});
+ Object.keys(d.uso).forEach(v=>{if(!h.vic[v])d.uso[v]=0});d.hoje={agua:0,por:0,vic:{},al:{}}}
+function vicBox(){const d=cur.d,a=vicAct();if(!a.length)return'';return `<div class="box"><h3>V\u00edcios</h3>${a.map(v=>`<div class="row"><span>${VICN[v]}: <b>${VL[(d.vic||{})[v]||0]}</b></span><span>${sq2('',4,'n',(d.vic||{})[v]||0,true)}</span></div>`).join('')}<div class="sub">A abstin\u00eancia sobe 1 por dia sem usar. Use o item pelo invent\u00e1rio (bot\u00e3o Usar) para zerar. N\u00edvel 2: \u22121 dado; n\u00edvel 3: \u22122 dados e +1 de Medo no c\u00e1lculo.</div></div>`}
+function needBox(){return needBox0()+vicBox()}
+
+</script>

@@ -1,0 +1,99 @@
+<script>
+/* m\u00fasica (Spotify) */
+function musRender(){const c=ME.c,mu=c.mu,key=mu?mu.t+mu.id:'';
+ if(tmp.mk!==key){tmp.mk=key;$('mfw').innerHTML=mu?`<iframe src="${spSrc(mu)}" width="100%" height="${mu.t==='track'?80:152}" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" style="border-radius:8px"></iframe><div class="sub">${esc(mu.n||'')} \u00b7 aperte play (com seu Spotify Premium logado neste navegador).</div>`:'<div class="sub">Nenhuma trilha tocando.</div>'}
+ if(isM()){const sg=JSON.stringify(c.pre||[]);if(tmp.ps!==sg){tmp.ps=sg;$('mctl').innerHTML=`<div class="g g3" style="margin-top:6px"><input id="mu" placeholder="Link do Spotify"><input id="mun" placeholder="Nome (ex.: Tens\u00e3o)"><div><button onclick="musPlay()">Tocar para todos</button></div></div><p>${(c.pre||[]).map((p,i)=>`<button onclick="musPre(${i})">${esc(p.n)}</button><button onclick="mop([{k:'prd',i:${i}}])" style="padding:2px 6px">\u2715</button> `).join('')}<button onclick="mop([{k:'pre',u:$('mu').value,n:$('mun').value||'Faixa'}])">+ Salvar predefini\u00e7\u00e3o</button> <button onclick="mop([{k:'mus'}])">Parar</button></p>`}}}
+function musPlay(){mop([{k:'mus',u:$('mu').value,n:$('mun').value||'Trilha'}])}
+function musPre(i){const p=ME.c.pre[i];mop([{k:'mus',t:p.t,id:p.id,n:p.n}])}
+function spSrc(mu){const h=['open','spotify','com'].join('.');return ['https:','',h,'embed',mu.t,mu.id].join('/')+'?utm_source=generator\u0026theme=0'}
+/* painel do personagem e do grupo */
+function strip(){const e=$('jstat');if(!e)return;if(!cur||cur.dummy){e.innerHTML='<div class="sub">Selecione uma ficha em "Rolar como".</div>';return}const d=cur.d;
+ if(d.zb){e.innerHTML='<b>'+esc(d.nome)+'</b> '+pill('Vida',(d.zb.vida-(d.dz||0))+'/'+d.zb.vida,'#e04040')+pill('Dano',d.zb.dano,'#b01818');return}
+ const t=total(),z=zona(t);e.innerHTML=`<div style="display:flex;gap:8px;align-items:center"><span class="av" data-f="${esc(cur.id||'')}" data-n="${esc(d.nome||'?')}"></span><b>${esc(d.nome)||'Sem nome'}</b></div>`+pill('Medo',d.medo+'/10','#c77dff')+pill('Depress\u00e3o',d.dep+'/5','#6aa0e0')+pill('Ferimentos',wt()+'/7','#e04040')+pill('Carga',t.toFixed(0)+'/'+cap().c+' kg',z.k)+pill('Fome',NL[d.fome],'#b36b00')+pill('Sede',NL[d.sede],'#b36b00')+pill('Cansa\u00e7o',NL[d.sono],'#b36b00')+(d.xp>0?pill('XP',d.xp,'#e8c040'):'');paintAV()}
+async function gPull(){if(!isM()||$('jogo').classList.contains('hid'))return;try{const r=await api('grupo');tmp.G=r.g;$('party').classList.remove('hid');asstRender();$('party').innerHTML='<h3>Grupo <button onclick="gXp(\'ALL\',1)">+1 XP todos</button></h3>'+(r.g.map(x=>`<div class="row"><span><b>${esc(x.nome||x.dono)}</b> <small>Medo ${x.medo}/10 \u00b7 Dep ${x.dep}/5 \u00b7 Fer ${x.fer}/7 \u00b7 F${x.fome} S${x.sede} C${x.sono}${x.inf!=null?' \u00b7 <b style="color:#ff8a7a">\u2623 '+(x.inf>0?x.inf+' h':'VIROU')+'</b>':''}${x.xp?' \u00b7 XP '+x.xp:''}</small></span><span><button onclick="gAdj('${x.id}','medo',1)">M+</button><button onclick="gAdj('${x.id}','medo',-1)">M\u2212</button><button onclick="gAdj('${x.id}','dep',1)">D+</button><button onclick="gAdj('${x.id}','dep',-1)">D\u2212</button><button onclick="gXp('${x.id}',1)">+XP</button></span></div>`).join('')||'<div class="sub">Nenhum jogador com ficha ainda.</div>')}catch(e){}}
+async function gAdj(id,k,d){try{await api('ajuste',{id,k,d});gPull();poll()}catch(e){toast(e.message)}}
+let setup=false;
+api('status').then(r=>{if(r.vazio){setup=true;$('lmsg').textContent='Primeira execu\u00e7\u00e3o: crie a conta do MESTRE.';$('lbtn').textContent='Criar mestre'}}).catch(()=>{});
+async function entrar(){$('lerr').textContent='';try{const r=await api(setup?'setup':'login',{u:$('lu').value,p:$('lp').value});S=r;try{sessionStorage.setItem('rz',JSON.stringify(r))}catch(e){}await iniciar(r)}catch(e){$('lerr').textContent=e.message}}
+async function iniciar(r){$('login').classList.add('hid');$('app').classList.remove('hid');
+ $('who').textContent=r.u+' ('+r.r+')';if(r.r==='mestre')$('b_mestre').classList.remove('hid');
+ const f=await api('fichas');if(r.r!=='mestre'){const m=f.fichas[0];cur=m?{id:m.id,bloq:m.bloq,dono:m.dono,d:fix(JSON.parse(m.dados))}:{id:null,bloq:false,d:newF()}}else{cur=dummy();['mrow','narl','secl','gtb','st_mest'].forEach(i=>$(i).classList.remove('hid'))};
+ renderF();tab(r.r==='mestre'?'jogo':'ficha');poll();timer=setInterval(poll,3000);ping();setInterval(ping,8000);if(r.r==='mestre')setInterval(gPull,8000)}
+async function sair(){try{await api('logout')}catch(e){}try{sessionStorage.removeItem('rz')}catch(e){}location.reload()}
+try{const x=JSON.parse(sessionStorage.getItem('rz')||'null');if(x&&x.t){S=x;api('ping').then(()=>iniciar(x)).catch(()=>{S={};try{sessionStorage.removeItem('rz')}catch(e){}})}}catch(e){}
+
+/* ---- abas ---- */
+function tab(t){['ficha','jogo','guia','mestre','conta'].forEach(x=>{$(x).classList.toggle('hid',x!==t);$('b_'+x).classList.toggle('on',x===t)});document.querySelector('main').classList.toggle('wide',t==='jogo');if(t==='mestre')renderM();if(t==='jogo'){calc();$('chat').scrollTop=1e9;msLoad();mapOpen();gPull();stab(tmp.st||'chat')}}
+
+/* ---- ficha ---- */
+const locked=()=>cur.bloq&&S.r!=='mestre';
+const left=()=>({a:PA+(cur.d.xa||0)-AL.reduce((s,x)=>s+cur.d.a[x[0]]-1,0),h:PH+(cur.d.xh||0)-H.reduce((s,x)=>s+cur.d.h[x[0]],0)});
+function dots(g,k,max,cls,v){let h='';for(let i=1;i<=max;i++)h+=`<i class="dot ${cls||''} ${i<=v?'on':''}" onclick="setD('${g}','${k}',${i})"></i>`;return h}
+function setD(g,k,i){if(locked())return toast('Ficha bloqueada pelo mestre');const d=cur.d;
+ if(g==='a'||g==='h'){const old=d[g][k];const nv=(old===i)?i-1:i;d[g][k]=g==='a'?Math.max(1,nv):nv;if(S.r!=='mestre'&&left()[g]<0){const cost=(g==='a'?4:2)*nv,ex=g==='a'?'xa':'xh';if(nv===old+1&&(d.xp||0)>=cost){d.xp-=cost;d[ex]=(d[ex]||0)+1;toast('Evoluiu! \u2212'+cost+' XP')}else{d[g][k]=old;return toast(nv===old+1&&(d.xp||0)>0?'XP insuficiente: custa '+cost:'Sem pontos restantes')}}}
+ else{const old=d[g];d[g]=old===i?i-1:i;if(g==='dep'&&d.dep>old)toast('Depress\u00e3o subiu! Fa\u00e7a o Teste de Depress\u00e3o na Sala.')}
+ renderF();dirty()}
+function setT(k,v){if(!locked()){cur.d[k]=v;dirty()}}
+const FT=[['pers','Personagem'],['corpo','Corpo e Necessidades'],['vant','Vantagens'],['equip','Equipamento'],['hist','Hist\u00f3ria']];
+function fs(x){fsub=x;renderF()}
+const pill=(n,v,c)=>`<span class="pill" style="border-color:${c}"><small>${n}</small> <b>${v}</b></span>`;
+function pdf(){const o=fsub;fsub='all';renderF();setTimeout(()=>{window.print();fsub=o;renderF()},250)}
+function renderF(){
+ if(S.r==='mestre'&&cur.dummy){$('ficha').innerHTML='<div class="box"><h2>Nenhuma ficha selecionada</h2><p>Como mestre, voc\u00ea n\u00e3o tem ficha pr\u00f3pria. Abra uma ficha no painel Mestre ou crie um NPC.</p><button onclick="npc()">+ Novo NPC</button> <button onclick="tab(\'mestre\')">Ir ao painel</button></div>';return}
+ const d=cur.d,L=locked(),dis=L?'disabled':'',p=left(),t=total(),z=zona(t),c=cap().c,all=fsub==='all',sec={};if(d.zb){$('ficha').innerHTML=zBox();strip();return}
+ const blk=k=>A[k].map(x=>`<div class="row"><span>${x[1]}</span><span>${dots('a',x[0],5,'',d.a[x[0]])}</span></div>`).join('');
+ sec.pers=idBox(dis)+xpBar()+`<div class="box"><h3>Atributos <span class="pts ${p.a<0?'neg':''}">pontos: ${p.a}</span></h3><div class="g g3">${Object.keys(A).map(k=>`<div><b>${k}</b>${blk(k)}</div>`).join('')}</div></div>
+ <div class="box"><h3>Habilidades <span class="pts ${p.h<0?'neg':''}">pontos: ${p.h}</span></h3><div class="g g3">${H.map(x=>`<div class="row"><span>${x[1]}</span><span>${dots('h',x[0],5,'',d.h[x[0]])}</span></div>`).join('')}</div><div class="sub">Cria\u00e7\u00e3o: Atributos come\u00e7am com 1 e voc\u00ea distribui ${PA} pontos; Habilidades ${PH} pontos (m\u00e1x. 5).</div></div>
+ <div class="box"><div class="g g3"><div><h3>Medo</h3>${sq2('medo',10,'m',d.medo)}<div class="sub">Substitui a For\u00e7a de Vontade. A cada 3 pontos, \u22121 dado em a\u00e7\u00f5es sob press\u00e3o. Em 10 o personagem entra em p\u00e2nico.</div></div><div><h3>Depress\u00e3o</h3>${sq2('dep',5,'d',d.dep)}<div class="sub">A cada n\u00edvel ganho, fa\u00e7a o Teste de Depress\u00e3o na Sala (Autocontrole+Vigor, dif. 5+n\u00edvel). Falha: catatonia. Falha cr\u00edtica: crise sombria, conduzida com cuidado.</div></div></div></div>`;
+ sec.corpo=bodyBox()+infBox()+needBox();
+ sec.vant=vdBox();
+ sec.equip=invBox()+`<div class="box"><h3>Anota\u00e7\u00f5es de equipamento</h3><textarea ${dis} rows="3" oninput="setT('itens',this.value)">${esc(d.itens)}</textarea></div>`;
+ sec.hist=`<div class="box"><h3>La\u00e7os e motiva\u00e7\u00e3o</h3><div class="sub">Quem importa para voc\u00ea e por que continua lutando. Uma cena de la\u00e7o reduz 1 de Medo e pode aliviar a Depress\u00e3o.</div><textarea ${dis} rows="3" oninput="setT('laco',this.value)">${esc(d.laco)}</textarea></div><div class="box"><h3>Background</h3><textarea ${dis} rows="14" placeholder="Quem era voc\u00ea antes do surto? Fam\u00edlia, trauma, o que perdeu\u2026" oninput="setT('bg',this.value)">${esc(d.bg)}</textarea></div>`;
+ const head=`<div class="box"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><div><h2 style="margin:0">${esc(d.nome)||'Sobrevivente sem nome'}${cur.npc||cur.dono==='NPC'?' (NPC)':''}</h2><div class="sub">${esc(d.conceito)}${d.ocupacao?' \u00b7 '+esc(d.ocupacao):''}</div>${L?'<b style="color:#f55">\ud83d\udd12 Bloqueada pelo mestre</b>':''}</div>
+ <div class="noprint"><button onclick="salvar(true)" ${dis}>Salvar</button> <button onclick="pdf()">PDF</button> <button onclick="xls()">Excel</button> <span id="sst" class="sub"></span></div></div>
+ <div>${pill('Medo',d.medo+'/10','#c77dff')}${pill('Depress\u00e3o',d.dep+'/5','#6aa0e0')}${pill('Ferimentos',wt()+'/7','#e04040')}${pill('Carga',t.toFixed(0)+'/'+c+' kg',z.k)}${pill('Fome',NL[d.fome],'#b36b00')}${pill('Sede',NL[d.sede],'#b36b00')}${pill('Cansa\u00e7o',NL[d.sono],'#b36b00')}</div></div>`;
+ const tabs=all?'':`<div class="ftabs noprint">${FT.map(x=>`<button class="${x[0]===fsub?'on':''}" onclick="fs('${x[0]}')">${x[1]}${(x[0]==='pers'&&(left().a>0||left().h>0))||(x[0]==='vant'&&vdL()>0&&!d.vd.length)?' \u25cf':''}</button>`).join('')}</div>`;
+ $('ficha').innerHTML=head+progBar()+tabs+(all?FT.map(x=>sec[x[0]]).join(''):sec[fsub]);
+ fillDice();cbSet('inm',invItems,pickItem);loadImgs();strip()}
+function dirty(){if(cur.dummy)return;$('sst')&&($('sst').textContent='altera\u00e7\u00f5es pendentes\u2026');clearTimeout(svt);svt=setTimeout(()=>{svt=null;salvar(false)},1800)}
+async function salvar(manual){if(locked()||cur.dummy)return;try{const r=await api('salvar',{id:cur.id,dados:cur.d,npc:!!cur.npc,log:manual});cur.id=r.id;$('sst')&&($('sst').textContent='salvo '+new Date().toLocaleTimeString())}catch(e){$('sst')&&($('sst').textContent=e.message);toast(e.message)}}
+function xls(){const d=cur.d;let r=`<table><tr><td>Nome</td><td>${esc(d.nome)}</td></tr><tr><td>Conceito</td><td>${esc(d.conceito)}</td></tr><tr><td>Ocupa\u00e7\u00e3o</td><td>${esc(d.ocupacao)}</td></tr>`;
+ AL.forEach(x=>r+=`<tr><td>${x[1]}</td><td>${d.a[x[0]]}</td></tr>`);H.forEach(x=>r+=`<tr><td>${x[1]}</td><td>${d.h[x[0]]}</td></tr>`);
+ r+=`<tr><td>Medo</td><td>${d.medo}</td></tr><tr><td>Depress\u00e3o</td><td>${d.dep}</td></tr><tr><td>Ferimentos</td><td>${wt()}/7: ${esc(d.fer.map(w=>WT[w.t][0]+' ('+ZN[w.z]+')').join(', '))}</td></tr><tr><td>Fome/Sede/Cansa\u00e7o</td><td>${d.fome}/${d.sede}/${d.sono}</td></tr><tr><td>Vantagens/Defeitos</td><td>${esc(d.vd.map(i=>VD.find(x=>x[1]===i)[2]).join(', '))}</td></tr><tr><td>Itens</td><td>${esc(d.inv.map(i=>i.q+'x '+i.n+' ('+(i.kg*i.q).toFixed(1)+'kg)').join('; '))}</td></tr><tr><td>Anota\u00e7\u00f5es</td><td>${esc(d.itens)}</td></tr><tr><td>Background</td><td>${esc(d.bg)}</td></tr></table>`;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+r],{type:'application/vnd.ms-excel'}));a.download=(d.nome||'ficha')+'.xls';a.click()}
+
+/* ---- dados ---- */
+function fillDice(){const ra=$('ra'),rh=$('rh'),a0=ra.value,h0=rh.value;ra.innerHTML='<option value="">\u2014</option>'+AL.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');rh.innerHTML='<option value="">\u2014</option>'+H.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');ra.value=a0;rh.value=h0}
+function cpen(){const a=$('ra').value,h=$('rh').value;if(!(a==='destreza'||h==='atletismo'||h==='furtividade'))return 0;const z=zona(total());return z.p>=3?0:z.p}
+function pen(){return $('rm').checked?Math.floor((cur.d.medo+xtra())/3):0}
+function calc(){strip();ammoUI();const d=cur.d,a=$('ra').value,h=$('rh').value;if(cur.dummy){$('rinfo').textContent='Rolagem livre: defina a quantidade de dados.';$('roll').disabled=false;$('roll').textContent='Rolar';return}if(a||h){$('rp').value=Math.max(1,(a?d.a[a]:0)+(h?d.h[h]:0)-pen()-cpen()-wpen()-cons(a,h)-vpen()-vicp())}$('rinfo').textContent=[pen()?'Medo \u2212'+pen():'',cpen()?'Carga \u2212'+cpen():'',wpen()?'Ferimentos \u2212'+wpen():'',cons(a,h)?'Necessidades \u2212'+cons(a,h):'',vpen()?'Ve\u00edculo \u22121':'',vicp()?'V\u00edcio \u2212'+vicp():''].filter(Boolean).join(' \u00b7 ');sumUpd();$('roll').disabled=!aberta&&S.r!=='mestre';$('roll').textContent=$('roll').disabled?'Rolagens travadas':'Rolar'}
+async function rolar(gt){const a=$('ra').selectedOptions[0].text,h=$('rh').selectedOptions[0].text;$('roll').disabled=true;const am=ammoPick(),vb=vehBlock();if(am===false||vb){if(vb)toast(vb);$('roll').disabled=false;return}
+ try{await api('rolar',{pool:$('rp').value,dif:$('rd').value,pers:cur.d.nome,fid:cur.id||'',sec:isM()&&$('sec').checked,desc:(curAct||[a,h].filter(x=>x!=='\u2014').join('+')||'Rolagem livre')+(cur.d.zb?' [dano '+cur.d.zb.dano+']':''),gt:gt===true,drv:curAct==='Dirigir em fuga'?1:(curAct==='Manobra perigosa'?2:0),bar:NOISE[curAct]!=null?NOISE[curAct]:($('rh').value==='fogo'?1:0)});if(am)ammoSpend(am);poll()}catch(e){toast(e.message)}setTimeout(calc,1200)}
+async function testeDep(){const d=cur.d;if(cur.dummy)return toast('Selecione uma ficha em "Rolar como"');try{await api('rolar',{dep:1,pool:Math.max(1,d.a.autocontrole+d.a.vigor-pen()),dif:Math.min(10,5+d.dep+Math.min(2,xtra())),pers:d.nome,fid:cur.id||'',desc:'TESTE DE DEPRESS\u00c3O (n\u00edvel '+d.dep+')'});poll()}catch(e){toast(e.message)}}
+
+/* ---- chat ---- */
+async function enviar(){const t=$('mt').value.trim();if(!t)return;$('mt').value='';try{await api('msg',{txt:t,pers:cur.d.nome,fid:cur.id||'',narra:isM()&&$('nar').checked});poll()}catch(e){toast(e.message)}}
+let polling=false;async function poll(){if(polling)return;polling=true;try{const r=await api('chat',{since});if(!r.msgs.length)return;const c=$('chat'),ids=[];r.msgs.forEach(m=>{if(m.id<=since)return;since=m.id;const dv=document.createElement('div');dv.className='m '+m.tipo;
+ let h=`<span class="u">${esc(m.p||m.u)}</span> <small>${m.hora}</small> ${esc(m.txt)}`;if(m.det&&m.det.d)h+='<br>'+m.det.d.map(x=>`<span class="die ${x>=m.det.dif?'s':x===1?'u':''}">${x}</span>`).join('');const fid=(m.det&&m.det.fid)||'';ids.push(fid);dv.innerHTML=(m.tipo==='sistema'||m.tipo==='narra'||m.tipo==='sessao')?h:`<span class="av" data-f="${esc(fid)}" data-n="${esc(m.p||m.u)}"></span><div style="overflow:hidden">${h}</div>`;c.appendChild(dv)});paintAV();loadAV(ids).then(paintAV);c.scrollTop=1e9;if(tmp.st&&tmp.st!=='chat')$('st_chat').textContent='Chat \u25cf'}catch(e){}finally{polling=false}}
+async function ping(){try{const r=await api('ping');aberta=r.aberta;$('onl').textContent='Online: '+r.online.join(', ');calc();sync()}catch(e){}}
+
+/* ---- mestre ---- */
+async function renderM(){const [f,u]=await Promise.all([api('fichas'),api('usuarios')]);
+ $('mestre').innerHTML=`<div class="box"><h3>Controles</h3><button onclick="lib(true)">Liberar rolagens</button> <button onclick="lib(false)">Travar rolagens</button> <button onclick="blk('ALL',true)">Bloquear todas as fichas</button> <button onclick="blk('ALL',false)">Liberar todas</button> <button onclick="npc()">+ Novo NPC</button> <button onclick="npcZ('basico')">\ud83e\udddf Zumbi B\u00e1sico</button> <button onclick="npcZ('recente')">\ud83e\udddf Zumbi Recente</button> <button onclick="npcZ('obeso')">\ud83e\udddf Zumbi Obeso</button></div>
+ <div class="box"><h3>Fichas</h3><table><tr><th>Dono</th><th>Nome</th><th>Tipo</th><th></th></tr>${f.fichas.map(x=>`<tr><td>${esc(x.dono)}</td><td>${esc(x.nome)}</td><td>${x.tipo}</td><td><button onclick="abrir('${x.id}')">Abrir</button> <button onclick="blk('${x.id}',${!x.bloq})">${x.bloq?'\ud83d\udd12 Liberar':'Bloquear'}</button> ${x.tipo==='NPC'?`<button onclick="dupF('${x.id}')">Duplicar</button> `:''}<button onclick="delF('${x.id}')">Excluir</button></td></tr>`).join('')}</table></div>
+ <div class="box"><h3>Sess\u00e3o</h3><button onclick="resumo()">Resumo da sess\u00e3o</button> <button onclick="fimSess()">Marcar fim da sess\u00e3o</button><textarea id="res" rows="10" readonly style="margin-top:8px" placeholder="O resumo aparece aqui (selecione e copie)."></textarea></div>
+ <div class="box"><h3>Usu\u00e1rios</h3><table>${u.us.map(x=>`<tr><td>${esc(x.u)}</td><td>${x.r}</td><td><button onclick="reset('${esc(x.u)}')">Resetar senha</button></td></tr>`).join('')}</table>
+ <div class="g g3" style="margin-top:8px"><input id="nu" placeholder="Novo usu\u00e1rio"><input id="np" placeholder="Senha inicial"><select id="nr"><option value="jogador">jogador<option value="mestre">mestre</select></div><p><button onclick="novoU()">Criar usu\u00e1rio</button></p></div>`}
+async function lib(v){await api('liberar',{v});ping()}
+async function blk(id,v){await api('bloquear',{id,v});renderM()}
+async function npc(){await flush();cur={id:null,bloq:false,npc:true,d:newF()};renderF();tab('ficha')}
+async function abrir(id,stay){await flush();const r=await api('ficha',{id});cur={id:r.f.id,bloq:r.f.bloq,dono:r.f.dono,npc:r.f.dono==='NPC',d:fix(JSON.parse(r.f.dados))};renderF();if(!stay)tab('ficha')}
+async function novoU(){try{await api('novoUsuario',{u:$('nu').value,p:$('np').value,r:$('nr').value});renderM()}catch(e){toast(e.message)}}
+async function reset(u){const p=prompt('Nova senha para '+u+' (m\u00edn. 6):');if(p){try{await api('resetSenha',{u,p});toast('Senha alterada')}catch(e){toast(e.message)}}}
+async function trocar(){try{await api('senha',{atual:$('s1').value,nova:$('s2').value});$('smsg').textContent='Senha alterada.';$('s1').value=$('s2').value=''}catch(e){$('smsg').textContent=e.message}}
+function toast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#400;border:1px solid #f33;padding:10px 16px;z-index:9';document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
+
+
+function sumUpd(){const a=$('ra').value,h=$('rh').value;$('rsum').textContent=(a||h)?[a?LAB[a]:'',h?LAB[h]:''].filter(Boolean).join(' + ')+' \u00b7 '+$('rp').value+' dados \u00b7 dif '+$('rd').value:''}
+
+</script>

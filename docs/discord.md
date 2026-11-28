@@ -29,6 +29,15 @@ O link da tela vale por 6 horas. Ele só mostra o que os jogadores já podem ver
 - **Narrar:** o texto aparece em destaque na Tela de Transmissão e vai para o #narração.
 - O mapa continua sendo controlado pela aba **Jogo**, como antes. A Tela de Transmissão acompanha os tokens dos jogadores sozinha.
 
+## Trilha sonora no Discord
+
+1. Na aba **Jogo → Música**, toque uma trilha do Spotify (como antes). Ela aparece também na Tela de Transmissão, no alto da coluna da direita.
+2. Na janela da Tela de Transmissão, clique em **play** uma vez. Para tocar a faixa inteira, esse navegador precisa estar logado no Spotify (Premium); sem login, o Spotify toca só prévias de 30 segundos.
+3. No Discord, ao compartilhar a janela, deixe o **som da transmissão ligado**. A música vai junto com a imagem para todo mundo.
+4. Quando você troca a trilha no app, a Tela troca sozinha, mas precisa de um novo clique em play.
+
+Se a música sair alta demais em relação à voz, abaixe o volume no próprio player da Tela.
+
 ## Ligar o Discord (webhooks)
 
 Cada canal do Discord recebe um tipo de registro do jogo:

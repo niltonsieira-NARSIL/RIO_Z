@@ -35,7 +35,7 @@ h2{font-family:Creepster,Impact,fantasy;color:var(--rd);font-weight:400;letter-s
 .pill{display:inline-block;border:1px solid;border-radius:14px;padding:1px 10px;font-size:13px;margin:2px 4px 0 0}
 </style></head><body>
 <div id="wrap"><div id="mapw"><div id="map"></div><div id="cena"><div class="t">RIO Z</div><div class="s" id="cs">Conectando&#8230;</div></div><div id="nar"></div><div id="roll"></div></div>
-<div id="side"><div class="box" id="ini"></div><div class="box" id="gt" style="display:none"></div><div class="box" id="vh" style="display:none"></div><div class="box"><h2>Sobreviventes</h2><div id="grp" class="sub">Carregando&#8230;</div></div><div class="box"><h2>R&#225;dio</h2><div id="feed"></div></div></div></div>
+<div id="side"><div class="box" id="mus" style="display:none"></div><div class="box" id="ini"></div><div class="box" id="gt" style="display:none"></div><div class="box" id="vh" style="display:none"></div><div class="box"><h2>Sobreviventes</h2><div id="grp" class="sub">Carregando&#8230;</div></div><div class="box"><h2>R&#225;dio</h2><div id="feed"></div></div></div></div>
 <div id="err"></div>
 <script>
 const TK='<?!= tela ?>';
@@ -64,6 +64,11 @@ function fog(){if(!ME)return;const sz=map.getSize();fc.width=sz.x;fc.height=sz.y
  const hole=(ll,m,a)=>{const p=map.latLngToContainerPoint([ll[0],ll[1]]),r=m/(156543.03392*Math.cos(ll[0]*Math.PI/180)/Math.pow(2,z)),g=x.createRadialGradient(p.x,p.y,r*.5,p.x,p.y,r);g.addColorStop(0,'rgba(0,0,0,'+a+')');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill()};
  ME.r.forEach(q=>hole(q,q[2],.45));ME.o.forEach(o=>{if(o.t==='pj')hole(o.ll,luzE(),1)})}
 
+/* trilha sonora: o mesmo Spotify escolhido pelo mestre na aba Jogo > M\u00fasica.
+   D\u00ea play uma vez nesta janela; ao compartilhar a janela no Discord com o som ligado, a m\u00fasica vai junto. */
+let mk='';function musica(){const mu=ME.c.mu,k=mu?mu.t+mu.id:'';if(k===mk)return;mk=k;const b=$('mus');b.style.display=mu?'':'none';if(!mu){b.innerHTML='';return}
+ const src=['https:','',['open','spotify','com'].join('.'),'embed',mu.t,mu.id].join('/')+'?utm_source=generator\u0026theme=0';
+ b.innerHTML=`<h2>Trilha</h2><iframe src="${src}" width="100%" height="${mu.t==='track'?80:152}" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" style="border-radius:8px"></iframe><div class="sub">${esc(mu.n||'')}</div>`}
 function cena(){const c=ME.c,b=c.bar||0;$('cs').innerHTML=esc(c.nome||'')+' \u00b7 Dia '+(c.dia||1)+' \u00b7 '+PERS[c.per||'dia'][0]+' \u00b7 '+CLIM[c.cli||'claro'][0]+'<br>Barulho <span class="bar">'+'\u25ae'.repeat(b)+'\u25af'.repeat(5-b)+'</span>'+(b>=3?' <b style="color:#ff8a7a">'+(b>=5?'uma horda est\u00e1 a caminho':'atrai infectados')+'</b>':'')}
 function side(){const i=ME.i||{l:[],a:0,rd:1};$('ini').innerHTML='<h2>Iniciativa'+(i.l.length?' <small style="font-size:16px;color:#cdbfae">rodada '+i.rd+'</small>':'')+'</h2>'+(i.l.length?i.l.map((x,k)=>`<div class="row ${k===i.a?'cur':''}"><span>${k===i.a?'\u25b6 ':''}${esc(x.n)}</span><span>${x.v}</span></div>`).join(''):'<div class="sub">Fora de combate.</div>');
  const g=ME.gt;$('gt').style.display=g?'':'none';if(g){const r=Object.values(g.res||{}),tot=r.reduce((t,x)=>t+x.l,0);$('gt').innerHTML=`<h2>Teste em grupo</h2><div style="font-size:18px">${esc(g.n)} <small class="sub">dif ${g.dif}</small></div>`+r.map(x=>`<div class="row"><span>${esc(x.n)}</span><span>${esc(x.r)}</span></div>`).join('')+`<div style="font-size:20px;margin-top:6px"><b>${tot}/${g.need}</b> sucessos</div>`}
@@ -82,7 +87,7 @@ function narrar(t){const e=$('nar');e.innerHTML='<small>A VOZ NO R\u00c1DIO</sma
 
 async function tick(){try{const need=G.map(x=>x.id).filter(id=>!(id in AV)),gq=first||n%4===0;n++;
   const r=await api('tela',{v:mv,since,g:gq,av:gq?need:[]});fails=0;$('err').style.display='none';
-  if(r.e){ME=r.e;mv=ME.v;if(ME.c.vk!==vk){vk=ME.c.vk;pk='';map.setView(ME.c.ll,ME.c.z)}follow();draw();cena();side()}
+  if(r.e){ME=r.e;mv=ME.v;if(ME.c.vk!==vk){vk=ME.c.vk;pk='';map.setView(ME.c.ll,ME.c.z)}follow();draw();cena();side();musica()}
   if(r.g){G=r.g;ON=r.online||[];Object.assign(AV,r.av||{});grp();if(ME)draw()}
   (r.msgs||[]).forEach(m=>{if(m.id<=since)return;since=m.id;feed(m);if(first)return;if(m.det&&m.det.d&&(m.tipo==='rolagem'||m.tipo==='depressao'))Q.push(m);if(m.tipo==='narra')narrar(m.txt)});
   first=false;nextRoll()}

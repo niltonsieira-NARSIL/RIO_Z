@@ -34,6 +34,11 @@ As imagens vão para a pasta `RIO Z - Imagens` no Drive. Para criar/validar a pl
 ## Onde adicionar coisas novas
 
 - **Nova ação no servidor:** adicione um `case 'minhaAcao':` dentro de `api()` em `Codigo.gs` e chame `api('minhaAcao', {...})` no cliente.
-- **Nova tela ou painel (ex.: painel do mestre melhorado):** crie um arquivo próprio em `src/`, por exemplo `PainelMestre.html` com o `<script>` dele, e inclua no fim do `Index.html`, depois do `Js3`. Assim o código novo não se mistura com os arquivos antigos.
-- **Estilo:** regras novas em `Estilo.html`, ou um `EstiloMestre.html` separado incluído no `<head>`.
-- **Integração com Discord (futuro):** um arquivo `Discord.gs` em `src/` com as funções de envio (por exemplo via webhook com `UrlFetchApp`). Guarde a URL do webhook nas Propriedades do script, nunca no código.
+- **Nova tela ou painel:** crie um arquivo próprio em `src/` com o `<script>` dele e inclua no fim do `Index.html`, depois do `Js3` (como foi feito com `Painel.html`). Assim o código novo não se mistura com os arquivos antigos. Não use o mesmo nome para um `.gs` e um `.html` (o Apps Script não aceita), por isso o backend do painel é `PainelMestre.gs` e o cliente é `Painel.html`.
+- **Ações de servidor do painel:** ficam em `apiPainel_()` no `PainelMestre.gs`, chamada pelo fim do `api()`. Novas ações só do mestre podem ir lá.
+- **Estilo:** regras novas em `Estilo.html`, ou um bloco `<style>` no próprio arquivo da tela (como em `Painel.html`).
+- **Discord:** `Discord.gs` envia cada registro do `logMov_()` para um webhook conforme o tipo. As URLs ficam nas Propriedades do script, nunca no código. Detalhes em [discord.md](discord.md).
+
+## Tela de Transmissão
+
+`doGet(e)` em `Codigo.gs` verifica o parâmetro `?tela=`. Com ele, a página servida é `Transmissao.html` em vez do `Index.html`. A tela chama `api('tela', token, ...)`, que só aceita o token gerado pelo botão **Abrir tela** do painel (`telaLink`). Esse token é só de leitura e devolve o mapa filtrado por `mapaVis_()` (a mesma visão dos jogadores), o chat sem rolagens secretas e o estado do grupo sem infecções.

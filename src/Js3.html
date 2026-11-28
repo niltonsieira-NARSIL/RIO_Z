@@ -16,14 +16,14 @@ let setup=false;
 api('status').then(r=>{if(r.vazio){setup=true;$('lmsg').textContent='Primeira execu\u00e7\u00e3o: crie a conta do MESTRE.';$('lbtn').textContent='Criar mestre'}}).catch(()=>{});
 async function entrar(){$('lerr').textContent='';try{const r=await api(setup?'setup':'login',{u:$('lu').value,p:$('lp').value});S=r;try{sessionStorage.setItem('rz',JSON.stringify(r))}catch(e){}await iniciar(r)}catch(e){$('lerr').textContent=e.message}}
 async function iniciar(r){$('login').classList.add('hid');$('app').classList.remove('hid');
- $('who').textContent=r.u+' ('+r.r+')';if(r.r==='mestre')$('b_mestre').classList.remove('hid');
+ $('who').textContent=r.u+' ('+r.r+')';if(r.r==='mestre'){$('b_mestre').classList.remove('hid');$('b_painel').classList.remove('hid')}
  const f=await api('fichas');if(r.r!=='mestre'){const m=f.fichas[0];cur=m?{id:m.id,bloq:m.bloq,dono:m.dono,d:fix(JSON.parse(m.dados))}:{id:null,bloq:false,d:newF()}}else{cur=dummy();['mrow','narl','secl','gtb','st_mest'].forEach(i=>$(i).classList.remove('hid'))};
  renderF();tab(r.r==='mestre'?'jogo':'ficha');poll();timer=setInterval(poll,3000);ping();setInterval(ping,8000);if(r.r==='mestre')setInterval(gPull,8000)}
 async function sair(){try{await api('logout')}catch(e){}try{sessionStorage.removeItem('rz')}catch(e){}location.reload()}
 try{const x=JSON.parse(sessionStorage.getItem('rz')||'null');if(x&&x.t){S=x;api('ping').then(()=>iniciar(x)).catch(()=>{S={};try{sessionStorage.removeItem('rz')}catch(e){}})}}catch(e){}
 
 /* ---- abas ---- */
-function tab(t){['ficha','jogo','guia','mestre','conta'].forEach(x=>{$(x).classList.toggle('hid',x!==t);$('b_'+x).classList.toggle('on',x===t)});document.querySelector('main').classList.toggle('wide',t==='jogo');if(t==='mestre')renderM();if(t==='jogo'){calc();$('chat').scrollTop=1e9;msLoad();mapOpen();gPull();stab(tmp.st||'chat')}}
+function tab(t){['ficha','jogo','painel','guia','mestre','conta'].forEach(x=>{$(x).classList.toggle('hid',x!==t);$('b_'+x).classList.toggle('on',x===t)});document.querySelector('main').classList.toggle('wide',t==='jogo'||t==='painel');if(t==='mestre')renderM();if(t==='painel')pnOpen();else pnClose();if(t==='jogo'){calc();$('chat').scrollTop=1e9;msLoad();mapOpen();gPull();stab(tmp.st||'chat')}}
 
 /* ---- ficha ---- */
 const locked=()=>cur.bloq&&S.r!=='mestre';
@@ -75,7 +75,7 @@ async function testeDep(){const d=cur.d;if(cur.dummy)return toast('Selecione uma
 async function enviar(){const t=$('mt').value.trim();if(!t)return;$('mt').value='';try{await api('msg',{txt:t,pers:cur.d.nome,fid:cur.id||'',narra:isM()&&$('nar').checked});poll()}catch(e){toast(e.message)}}
 let polling=false;async function poll(){if(polling)return;polling=true;try{const r=await api('chat',{since});if(!r.msgs.length)return;const c=$('chat'),ids=[];r.msgs.forEach(m=>{if(m.id<=since)return;since=m.id;const dv=document.createElement('div');dv.className='m '+m.tipo;
  let h=`<span class="u">${esc(m.p||m.u)}</span> <small>${m.hora}</small> ${esc(m.txt)}`;if(m.det&&m.det.d)h+='<br>'+m.det.d.map(x=>`<span class="die ${x>=m.det.dif?'s':x===1?'u':''}">${x}</span>`).join('');const fid=(m.det&&m.det.fid)||'';ids.push(fid);dv.innerHTML=(m.tipo==='sistema'||m.tipo==='narra'||m.tipo==='sessao')?h:`<span class="av" data-f="${esc(fid)}" data-n="${esc(m.p||m.u)}"></span><div style="overflow:hidden">${h}</div>`;c.appendChild(dv)});paintAV();loadAV(ids).then(paintAV);c.scrollTop=1e9;if(tmp.st&&tmp.st!=='chat')$('st_chat').textContent='Chat \u25cf'}catch(e){}finally{polling=false}}
-async function ping(){try{const r=await api('ping');aberta=r.aberta;$('onl').textContent='Online: '+r.online.join(', ');calc();sync()}catch(e){}}
+async function ping(){try{const r=await api('ping');aberta=r.aberta;$('onl').textContent='Online: '+r.online.join(', ');if(r.tela!==undefined)pnTela(r.tela);calc();sync()}catch(e){}}
 
 /* ---- mestre ---- */
 async function renderM(){const [f,u]=await Promise.all([api('fichas'),api('usuarios')]);

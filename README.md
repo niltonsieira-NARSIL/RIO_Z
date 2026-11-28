@@ -13,9 +13,14 @@ RIO_Z/
 │   ├── Estilo.html       ← CSS da página (tema visual)
 │   ├── Js1.html          ← JS do cliente: chamada à API, ficha, inventário, imagens
 │   ├── Js2.html          ← JS do cliente: ferramentas do mestre, mapa, iniciativa, veículos, gerador de cenas
-│   └── Js3.html          ← JS do cliente: música, login/telas, rolagem de dados, painel do mestre
+│   ├── Js3.html          ← JS do cliente: música, login/telas, rolagem de dados, painel do mestre
+│   ├── Painel.html       ← aba "Painel" do mestre: cartões dos personagens, rolagens rápidas, narração
+│   ├── PainelMestre.gs   ← backend do painel e da Tela de Transmissão
+│   ├── Transmissao.html  ← Tela de Transmissão (a janela que você compartilha no Discord)
+│   └── Discord.gs        ← envio de rolagens e narrações para canais do Discord (webhooks)
 ├── docs/
-│   └── estrutura.md      ← como o código conversa entre si e onde adicionar coisas novas
+│   ├── estrutura.md      ← como o código conversa entre si e onde adicionar coisas novas
+│   └── discord.md        ← como jogar pelo Discord: painel, Tela de Transmissão e webhooks
 ├── .clasp.json.example   ← modelo de configuração do clasp (copie para .clasp.json)
 ├── .gitignore
 └── README.md

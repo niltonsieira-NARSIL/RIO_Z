@@ -1,0 +1,117 @@
+<style>
+#painel .pbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pst{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--bd);padding:4px 10px;background:#0007;font-size:14px}
+.led{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block;flex:none}.led.on{background:#3c3;box-shadow:0 0 6px #3c3}.led.rd{background:#e33;box-shadow:0 0 6px #e33}
+.priv{border:1px dashed #c77dff;color:#e9dcff;padding:6px 10px;margin:8px 0;background:#1a0f24;font-size:14.5px}
+.pcol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;align-items:start}@media(max-width:950px){.pcol{grid-template-columns:1fr}}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.card{background:var(--pn);border:1px solid var(--bd);padding:10px;box-shadow:0 0 18px #0009 inset}.card.npc{border-color:#4a3a2a}.card.zb{border-color:#7a1f1f}
+.card h4{margin:0 0 4px;font-family:'Special Elite',monospace;font-size:17px;font-weight:400;display:flex;gap:8px;align-items:center}
+.card h4 small{margin-left:auto}.card .pill{font-size:13px;padding:1px 8px}
+.qa{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.qa button,.mini button{padding:3px 7px;font-size:12px;letter-spacing:0;text-transform:none}
+.qa select{width:auto;max-width:150px;padding:3px;font-size:12px}
+.lr{margin-top:6px;font-size:14px;min-height:22px}.lr .die{min-width:20px}
+.pside{position:sticky;top:6px;max-height:calc(100vh - 12px);overflow-y:auto}@media(max-width:950px){.pside{position:static;max-height:none}}
+.hist{font-size:13.5px}.hist div{border-bottom:1px solid #2a1212;padding:3px 0}.hist .sec{color:#c9a3ff}
+.ok{color:#7fd87f}.fl{color:#e0b070}.cr{color:#ff5a5a;font-weight:bold}
+</style>
+<script>
+/* ===== Painel do mestre (vis\u00e3o unificada para jogar pelo Discord) =====
+   Tudo aqui \u00e9 s\u00f3 do mestre. O que o grupo v\u00ea no Discord \u00e9 a Tela de Transmiss\u00e3o (Transmissao.html). */
+const PQ=['Perceber emboscada','Mover-se em sil\u00eancio','Esquivar ou se defender','Correr e fugir','Lutar (corpo a corpo)','Atirar (curta dist\u00e2ncia)','Vasculhar local','Resistir ao p\u00e2nico'];
+const PQZ=['Lutar (corpo a corpo)','Derrubar ou empurrar infectado','Perceber emboscada','Correr e fugir'];
+const PN={r:null,t:null,last:{},hist:[],built:false};
+const pnF=id=>PN.r&&PN.r.fichas.find(x=>x.id===id);
+const pnWt=d=>Math.min(7,(d.fer||[]).reduce((s,w)=>s+(w.n||0),0));
+function pnPen(d){if(d.zb)return 0;const g=['fome','sede','sono'].filter(k=>(d[k]||0)>=3).length,w=pnWt(d);return Math.floor(((d.medo||0)+g)/3)+(w<=2?0:w<=4?1:w<=6?2:3)}
+function pnPool(d,a,h){const p=((d.a||{})[a]||0)+(h?((d.h||{})[h]||0):0)-($('pn_pen').checked?pnPen(d):0);return Math.max(1,p)}
+
+function pnOpen(){if(!PN.built)pnBuild();pnLoad();clearInterval(PN.t);PN.t=setInterval(()=>{if(!$('painel').classList.contains('hid'))pnLoad(true)},8000)}
+function pnClose(){clearInterval(PN.t);PN.t=null}
+async function pnLoad(bg){try{const [r,m]=await Promise.all([api('painel'),api('mapa',{v:mv})]);if(!m.same){ME=m.e;mv=ME.v}PN.r=r;aberta=r.aberta;if(!PN.dsc){PN.dsc=1;pnDiscordBody()}
+ const a=document.activeElement;if(bg&&a&&$('pn_cards').contains(a)&&/SELECT|INPUT/.test(a.tagName))pnStatus();else pnRender()}catch(e){if(!bg)toast(e.message)}}
+
+function pnBuild(){PN.built=true;const actOpt=ACT.map(x=>`<option>${esc(x[0])}</option>`).join('');
+ $('painel').innerHTML=`<div class="box"><div class="pbar"><h3 style="margin:0 10px 0 0">Painel do mestre</h3>
+  <span class="pst" id="pn_rol"></span>
+  <span class="pst"><i class="led" id="pn_tled"></i> <span id="pn_ttx">Tela de Transmiss\u00e3o desligada</span> <button onclick="pnTelaOpen()" style="padding:2px 8px">Abrir tela</button></span>
+  <span class="pst" id="pn_dsc"></span></div>
+  <div class="priv">\ud83d\udd12 Esta janela \u00e9 <b>s\u00f3 sua</b>: aqui aparecem zumbis ocultos, infec\u00e7\u00f5es e rolagens secretas. No Discord, compartilhe <b>apenas a janela "RIO Z - Transmiss\u00e3o"</b> (bot\u00e3o Abrir tela), nunca a tela inteira.</div>
+  <div id="pn_tlink" class="sub"></div>
+  <div class="pbar">Dificuldade <select id="pn_dif" style="width:auto"><option value="">da a\u00e7\u00e3o</option>${[2,3,4,5,6,7,8,9,10].map(n=>`<option>${n}</option>`).join('')}</select>
+  <label><input type="checkbox" id="pn_sec" style="width:auto"> Rolagem secreta</label>
+  <label title="Medo, necessidades graves e ferimentos. Carga, v\u00edcios e ve\u00edculo s\u00f3 entram em 'Rolar como', na aba Jogo."><input type="checkbox" id="pn_pen" checked style="width:auto"> Penalidades (Medo e Ferimentos)</label>
+  <span>Livre: <input id="pn_liv" type="number" min="1" max="20" value="3" style="width:60px"> d10 <button onclick="pnLivre()">Rolar</button></span></div></div>
+ <div class="pcol"><div>
+  <div class="box"><div class="pbar"><b>Grupo:</b> <button onclick="pnIniAll()">\u2694 Iniciativa de todos</button> <button onclick="pnGt()">\ud83d\udc65 Teste em grupo</button> <select id="pn_gta" style="width:auto;max-width:220px">${actOpt}</select> <button onclick="pnXpAll()">+1 XP todos</button> <button onclick="pnBlk(true)">Bloquear fichas</button> <button onclick="pnBlk(false)">Liberar fichas</button> <button onclick="fimSess()">Fim da sess\u00e3o</button></div></div>
+  <div class="cards" id="pn_cards"></div></div>
+  <div class="pside"><div class="box"><h3>Narrar</h3><textarea id="pn_nar" rows="3" placeholder="Aparece em destaque na Tela de Transmiss\u00e3o e no canal de narra\u00e7\u00e3o do Discord."></textarea><button onclick="pnNarrar()" style="margin-top:6px">Narrar</button></div>
+  <div class="box" id="pn_ini"></div><div class="box hid" id="pn_gt"></div>
+  <div class="box"><h3>Rolagens deste painel</h3><div class="hist" id="pn_hist"><div class="sub">Nenhuma ainda.</div></div></div>
+  <div class="box"><details id="pn_dcfg"><summary>Integra\u00e7\u00e3o com o Discord</summary><div id="pn_dbody"></div></details></div></div></div>`;
+ $('pn_gta').value='Perceber emboscada';pnDiscordBody()}
+
+function pnStatus(){const r=PN.r;if(!r)return;
+ $('pn_rol').innerHTML=`<i class="led ${r.aberta?'on':'rd'}"></i> Rolagens dos jogadores: <b>${r.aberta?'liberadas':'travadas'}</b> <button onclick="pnLib(${!r.aberta})" style="padding:2px 8px">${r.aberta?'Travar':'Liberar'}</button>`;
+ pnTela(r.tela);const d=r.discord||{},n=Object.values(d).filter(Boolean).length;
+ $('pn_dsc').innerHTML=`<i class="led ${n?'on':''}"></i> Discord: ${n?n+' de 4 canais':'n\u00e3o configurado'} <button onclick="$('pn_dcfg').open=true;$('pn_dcfg').scrollIntoView()" style="padding:2px 8px">Configurar</button>`;
+ pnSide()}
+function pnTela(on){const l=$('pn_tled');if(!l)return;l.classList.toggle('on',!!on);$('pn_ttx').textContent=on?'Tela de Transmiss\u00e3o no ar':'Tela de Transmiss\u00e3o desligada'}
+
+function pnRender(){const r=PN.r;if(!r)return;pnStatus();
+ const pj=r.fichas.filter(f=>f.tipo==='PJ'),np=r.fichas.filter(f=>f.tipo!=='PJ'),ids=[];
+ $('pn_cards').innerHTML=(pj.concat(np).map(f=>{ids.push(f.id);return pnCard(f)}).join(''))||'<div class="box sub">Nenhuma ficha ainda. Os jogadores criam as suas na aba Ficha; NPCs e zumbis voc\u00ea cria na aba Mestre.</div>';
+ paintAV();loadAV(ids).then(paintAV)}
+
+function pnCard(f){const d=f.d||{},z=d.zb,id=f.id,on=(PN.r.online||[]).indexOf(f.dono)>=0,nm=esc(d.nome||f.nome||'Sem nome');
+ const acts=(z?PQZ:PQ).filter(a=>ACT.some(x=>x[0]===a)).map(a=>{const x=ACT.find(q=>q[0]===a);return `<button title="${esc(LAB[x[1]]+(x[2]?' + '+LAB[x[2]]:''))} \u00b7 dif ${x[3]}" onclick="pnRoll('${id}',this.dataset.a)" data-a="${esc(a)}">${esc(a.replace(/ \(.*\)/,''))} <small>${pnPool(d,x[1],x[2])}d</small></button>`}).join('');
+ const st=z?pill('Vida',(z.vida-(d.dz||0))+'/'+z.vida,'#e04040')+pill('Dano',z.dano,'#b01818')
+  :pill('Medo',(d.medo||0)+'/10','#c77dff')+pill('Dep',(d.dep||0)+'/5','#6aa0e0')+pill('Fer',pnWt(d)+'/7','#e04040')+(['fome','sede','sono'].some(k=>(d[k]||0)>=2)?pill('Nec','F'+(d.fome||0)+' S'+(d.sede||0)+' C'+(d.sono||0),'#b36b00'):'')+(d.inf?pill('\u2623 Infec\u00e7\u00e3o',d.inf.h>0?d.inf.h+' h':'VIROU','#ff8a7a'):'')+(d.xp?pill('XP',d.xp,'#e8c040'):'');
+ const pen=pnPen(d),L=PN.last[id];
+ return `<div class="card ${z?'zb':f.tipo!=='PJ'?'npc':''}"><h4><span class="av" data-f="${esc(id)}" data-n="${nm}"></span>${nm}${f.bloq?' \ud83d\udd12':''}<small>${f.tipo==='PJ'?(on?'\u25cf ':'\u25cb ')+esc(f.dono):(z?'zumbi':'NPC')}</small></h4>
+  <div>${st}</div>${pen&&$('pn_pen').checked?`<div class="sub">Penalidade atual: \u2212${pen} dado(s)</div>`:''}
+  <div class="qa">${acts}<select onchange="if(this.value){pnRoll('${id}',this.value);this.value=''}"><option value="">Outra a\u00e7\u00e3o\u2026</option>${ACT.map(x=>`<option>${esc(x[0])}</option>`).join('')}</select></div>
+  <div class="qa mini">${f.tipo==='PJ'?`<button onclick="pnAdj('${id}','medo',1)">Medo +</button><button onclick="pnAdj('${id}','medo',-1)">Medo \u2212</button><button onclick="pnAdj('${id}','dep',1)">Dep +</button><button onclick="pnAdj('${id}','dep',-1)">Dep \u2212</button><button onclick="pnXp('${id}')">+1 XP</button>`:''}<button onclick="pnIni('${id}')">Iniciativa</button><button onclick="abrir('${id}')">Abrir ficha</button></div>
+  <div class="lr" id="lr_${esc(id)}">${L?pnRes(L):''}</div></div>`}
+
+const pnCls=det=>det.crit?'cr':det.ok?'ok':'fl';
+function pnRes(L){return (L.sec?'<span style="color:#c9a3ff">\ud83e\udd2b </span>':'')+L.det.d.map(x=>`<span class="die ${x>=L.det.dif?'s':x===1?'u':''}">${x}</span>`).join('')+` <b class="${pnCls(L.det)}">${esc(L.det.res)}</b> <small>${esc(L.a)}</small>`}
+function pnHist(){$('pn_hist').innerHTML=PN.hist.slice(0,15).map(h=>`<div class="${h.sec?'sec':''}"><small>${h.hora}</small> <b>${esc(h.n)}</b>: ${esc(h.a)} \u2192 <span class="${pnCls(h.det)}">${esc(h.det.res)}</span>${h.sec?' (secreta)':''}</div>`).join('')||'<div class="sub">Nenhuma ainda.</div>'}
+
+async function pnRoll(id,act){const f=pnF(id),x=ACT.find(q=>q[0]===act);if(!f||!x)return;const d=f.d,dif=$('pn_dif').value?+$('pn_dif').value:x[3],sec=$('pn_sec').checked,n=d.nome||f.nome||'?';
+ try{const r=await api('rolar',{pool:pnPool(d,x[1],x[2]),dif,pers:n,fid:id,sec,desc:act+(d.zb?' [dano '+d.zb.dano+']':''),bar:NOISE[act]!=null?NOISE[act]:(x[2]==='fogo'?1:0),drv:act==='Dirigir em fuga'?1:(act==='Manobra perigosa'?2:0)});
+  pnDone(id,n,act,r,sec)}catch(e){toast(e.message)}}
+async function pnLivre(){const sec=$('pn_sec').checked,pool=Math.max(1,Math.min(20,+$('pn_liv').value||1)),dif=+$('pn_dif').value||6;
+ try{const r=await api('rolar',{pool,dif,pers:'Mestre',fid:'',sec,desc:'Rolagem livre'});pnDone(null,'Mestre','Rolagem livre '+pool+'d10',r,sec)}catch(e){toast(e.message)}}
+function pnDone(id,n,a,r,sec){if(!r.det)return poll();const L={n,a,det:r.det,sec,hora:new Date().toLocaleTimeString().slice(0,5)};if(id){PN.last[id]=L;const e=$('lr_'+id);if(e)e.innerHTML=pnRes(L)}PN.hist.unshift(L);PN.hist=PN.hist.slice(0,30);pnHist();poll();if(ME&&ME.gt)pnLoad(true)}
+
+async function pnAdj(id,k,dv){try{await api('ajuste',{id,k,d:dv});pnLoad();poll()}catch(e){toast(e.message)}}
+async function pnXp(id){try{await api('xp',{id,n:1});pnLoad();poll()}catch(e){toast(e.message)}}
+async function pnXpAll(){if(!confirm('Dar +1 XP para todos os jogadores?'))return;pnXp('ALL')}
+async function pnBlk(v){try{await api('bloquear',{id:'ALL',v});pnLoad();toast(v?'Fichas bloqueadas':'Fichas liberadas')}catch(e){toast(e.message)}}
+async function pnLib(v){try{await api('liberar',{v});pnLoad();ping()}catch(e){toast(e.message)}}
+async function pnNarrar(){const t=$('pn_nar').value.trim();if(!t)return;try{await api('msg',{txt:t,pers:'',fid:'',narra:true});$('pn_nar').value='';poll();toast('Narra\u00e7\u00e3o enviada')}catch(e){toast(e.message)}}
+
+/* iniciativa e teste em grupo (usam o mesmo estado do mapa) */
+const pnIniB=d=>((d.a||{}).destreza||0)+((d.a||{}).percepcao||0);
+async function pnIniAll(){const pj=PN.r.fichas.filter(f=>f.tipo==='PJ');if(!pj.length)return toast('Nenhum jogador com ficha');
+ await mop([{k:'iclr'}].concat(pj.map(f=>({k:'ini',n:f.d.nome||f.nome||'?',b:pnIniB(f.d)}))));pnSide()}
+async function pnIni(id){const f=pnF(id);if(f){await mop([{k:'ini',n:f.d.nome||f.nome||'?',b:pnIniB(f.d)}]);pnSide()}}
+async function pnGt(){const a=$('pn_gta').value,x=ACT.find(q=>q[0]===a);if(!x)return;const need=+prompt('Quantos sucessos somados o grupo precisa? ('+a+')','3');if(!need)return;
+ await mop([{k:'gt',n:a,a:x[1],h:x[2]||'',dif:$('pn_dif').value?+$('pn_dif').value:x[3],need}]);if(!aberta)toast('Lembre de liberar as rolagens para os jogadores.');pnSide()}
+function pnSide(){if(!ME||!$('pn_ini'))return;const i=ME.i||{l:[],a:0,rd:1};
+ $('pn_ini').innerHTML='<h3>Iniciativa'+(i.l.length?' \u00b7 rodada '+i.rd:'')+'</h3>'+(i.l.length?i.l.map((x,k)=>`<div class="row" style="${k===i.a?'background:#3a0e0e':''}"><span>${k===i.a?'\u25b6 ':''}${esc(x.n)}</span><span>${x.v} <button onclick="mop([{k:'idel',id:'${x.id}'}]).then(pnSide)" style="padding:0 6px">\u2715</button></span></div>`).join('')+`<div style="margin-top:6px"><button onclick="mop([{k:'inext'}]).then(pnSide)">Pr\u00f3ximo turno</button> <button onclick="mop([{k:'iclr'}]).then(pnSide)">Encerrar</button></div>`:'<div class="sub">Sem combate. Use "Iniciativa de todos".</div>');
+ const g=ME.gt,b=$('pn_gt');if(!g){b.classList.add('hid');return}b.classList.remove('hid');const r=Object.values(g.res||{}),tot=r.reduce((t,x)=>t+x.l,0);
+ b.innerHTML=`<h3>Teste em grupo</h3><b>${esc(g.n)}</b> <small>(dif ${g.dif})</small>`+r.map(x=>`<div class="row"><span>${esc(x.n)}</span><span>${esc(x.r)}</span></div>`).join('')+`<div style="margin:6px 0"><b>${tot}/${g.need}</b> sucessos</div><button onclick="mop([{k:'gtend'}]).then(()=>{pnSide();poll()})">Encerrar e anunciar</button>`}
+
+/* Tela de Transmiss\u00e3o: abre numa janela separada, com um link s\u00f3 de leitura */
+async function pnTelaOpen(){let w=null;try{w=window.open('','rioz_tela')}catch(e){}
+ try{const r=await api('telaLink');$('pn_tlink').innerHTML=`Se a janela n\u00e3o abriu, <a href="${esc(r.url)}" target="_blank" style="color:#ff9a8a">clique aqui para abrir a Tela de Transmiss\u00e3o</a>. O link vale por 6 horas e s\u00f3 mostra o que os jogadores j\u00e1 podem ver.`;if(w&&!w.closed)w.location.href=r.url}
+ catch(e){if(w)w.close();toast(e.message)}}
+
+/* Discord: as URLs dos webhooks ficam nas Propriedades do script; o painel nunca as mostra de volta */
+const PND=[['ROL','#rolagens','Rolagens e testes de depress\u00e3o'],['NAR','#narra\u00e7\u00e3o','Narra\u00e7\u00f5es do mestre'],['SEC','#rolagens-secretas','Rolagens secretas (canal s\u00f3 do mestre)'],['LOG','#log-do-sistema','Eventos do sistema e resumo de fim de sess\u00e3o']];
+function pnDiscordBody(){const d=(PN.r&&PN.r.discord)||{};$('pn_dbody').innerHTML=`<div class="sub" style="margin:6px 0">No Discord: Configura\u00e7\u00f5es do canal \u2192 Integra\u00e7\u00f5es \u2192 Webhooks \u2192 Novo webhook \u2192 Copiar URL. Cole aqui, um por canal.</div>`+PND.map(p=>`<div style="margin:6px 0"><b>${p[1]}</b> ${d[p[0]]?'<span class="ok">\u2714 conectado</span>':'<small>n\u00e3o conectado</small>'}<div class="sub">${p[2]}</div><div style="display:flex;gap:4px"><input type="password" id="pnd_${p[0]}" placeholder="https://discord.com/api/webhooks/\u2026" autocomplete="off"><button onclick="pnDcfg('${p[0]}')">Salvar</button>${d[p[0]]?`<button onclick="pnDcfg('${p[0]}',1)" title="Desconectar">\u2715</button>`:''}</div></div>`).join('')+`<button onclick="pnDtest()">Enviar teste</button> <span id="pnd_res" class="sub"></span>`}
+async function pnDcfg(k,clr){const u=clr?'':$('pnd_'+k).value.trim();if(!clr&&!u)return;try{const r=await api('discordCfg',{k,url:u});PN.r.discord=r.discord;pnDiscordBody();pnStatus();toast(clr?'Canal desconectado':'Webhook salvo')}catch(e){toast(e.message)}}
+async function pnDtest(){$('pnd_res').textContent='enviando\u2026';try{const r=await api('discordTeste');const k=Object.keys(r.r);$('pnd_res').textContent=k.length?k.map(x=>PND.find(p=>p[0]===x)[1]+': '+(r.r[x]===204||r.r[x]===200?'ok':'erro '+r.r[x])).join(' \u00b7 '):'Nenhum canal configurado.'}catch(e){$('pnd_res').textContent=e.message}}
+</script>

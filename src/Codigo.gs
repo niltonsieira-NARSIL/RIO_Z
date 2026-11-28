@@ -9,7 +9,12 @@ const SHEETS = {
   Mapa: ['Chave', 'Valor']
 };
 
-function doGet() {
+function doGet(e) {
+  const tela = e && e.parameter && String(e.parameter.tela || '').replace(/[^\w-]/g, '').slice(0, 40);
+  if (tela) { // Tela de Transmissão (PainelMestre.gs): visão dos jogadores, para compartilhar no Discord
+    const t = HtmlService.createTemplateFromFile('Transmissao'); t.tela = tela;
+    return t.evaluate().setTitle('RIO Z - Transmissão').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
   return HtmlService.createTemplateFromFile('Index').evaluate().setTitle('RIO Z - 2023')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -99,11 +104,24 @@ function resumo_(f) { return { id: f.id, dono: f.dono, tipo: f.tipo, nome: f.nom
 
 /* ---------- Log / chat ---------- */
 function logMov_(u, pers, tipo, texto, det) {
-  return lock_(() => {
+  const id = lock_(() => {
     const s = sh_('LogMovimentacao'), id = s.getLastRow();
     s.appendRow([id, agora_(), u, pers || '', tipo, texto, det ? JSON.stringify(det) : '']);
     return id;
   });
+  try { discord_(tipo, u, pers, texto, det); } catch (e) { } // Discord.gs: nunca atrapalha o jogo
+  return id;
+}
+function chatDesde_(since, M) {
+  const sheet = sh_('LogMovimentacao'), lr = sheet.getLastRow();
+  since = Number(since || 0);
+  if (lr < 2 || lr - 1 <= since) return [];
+  const ini = since ? since + 2 : Math.max(2, lr - 99);
+  const v = sheet.getRange(ini, 1, lr - ini + 1, 7).getValues();
+  return v.filter(r => M || r[4] !== 'secreta').map(r => ({
+    id: r[0], hora: String(r[1]).slice(11, 19), u: r[2], p: r[3], tipo: r[4], txt: r[5],
+    det: r[6] ? JSON.parse(r[6]) : null
+  }));
 }
 function ping_(u) {
   const c = CacheService.getScriptCache();
@@ -120,6 +138,7 @@ function api(act, t, a) {
   try {
     if (act === 'status') return { ok: true, vazio: usuarios_().length === 0 };
     if (act === 'login') return login_(a);
+    if (act === 'tela') return tela_(t, a);
     if (act === 'setup') {
       if (usuarios_().length) throw new Error('Já configurado');
       criar_(a.u, a.p, 'mestre');
@@ -138,19 +157,8 @@ function api(act, t, a) {
         sh_('Usuarios').getRange(x.row, 2, 1, 2).setValues([[hash_(a.nova, salt), salt]]);
         logLogin_(s.u, 'SENHA_ALTERADA'); return { ok: true };
       }
-      case 'ping': return { ok: true, online: ping_(s.u), aberta: P.getProperty('ROLL_OPEN') === '1' };
-      case 'chat': {
-        const sheet = sh_('LogMovimentacao'), lr = sheet.getLastRow(), since = Number(a.since || 0);
-        if (lr < 2 || lr - 1 <= since) return { ok: true, msgs: [] };
-        const ini = since ? since + 2 : Math.max(2, lr - 99);
-        const v = sheet.getRange(ini, 1, lr - ini + 1, 7).getValues();
-        return {
-          ok: true, msgs: v.filter(r => M || r[4] !== 'secreta').map(r => ({
-            id: r[0], hora: String(r[1]).slice(11, 19), u: r[2], p: r[3], tipo: r[4], txt: r[5],
-            det: r[6] ? JSON.parse(r[6]) : null
-          }))
-        };
-      }
+      case 'ping': return { ok: true, online: ping_(s.u), aberta: P.getProperty('ROLL_OPEN') === '1', tela: M ? telaOn_() : undefined };
+      case 'chat': return { ok: true, msgs: chatDesde_(a.since, M) };
       case 'msg':
         logMov_(s.u, a.pers, (M && a.narra ? 'narra' : 'msg'), String(a.txt || '').slice(0, 500), { fid: String(a.fid || '').slice(0, 12) }); return { ok: true };
       case 'liberar':
@@ -164,7 +172,8 @@ function api(act, t, a) {
         const res = (suc === 0 && uns > 0) ? 'FALHA CRÍTICA' : (liq <= 0 ? 'FALHA' : liq + (liq > 1 ? ' SUCESSOS' : ' SUCESSO'));
         const desc = String(a.desc || 'Rolagem').slice(0, 80);
         const det = { d: d, dif: dif, res: res, ok: liq > 0, crit: suc === 0 && uns > 0, fid: String(a.fid || '').slice(0, 12) };
-        logMov_(s.u, a.pers, (M && a.sec ? 'secreta' : (a.dep ? 'depressao' : 'rolagem')), desc + ' – ' + pool + 'd10 dif ' + dif + ' → ' + res, det);
+        const txt = desc + ' – ' + pool + 'd10 dif ' + dif + ' → ' + res;
+        logMov_(s.u, a.pers, (M && a.sec ? 'secreta' : (a.dep ? 'depressao' : 'rolagem')), txt, det);
         if ((+a.bar > 0 || a.gt || +a.drv > 0) && !a.dep) {
           let vmsg = null;
           try {
@@ -178,7 +187,7 @@ function api(act, t, a) {
           } catch (e2) { }
           if (vmsg) logMov_(s.u, '', 'sistema', vmsg, null);
         }
-        return { ok: true };
+        return { ok: true, txt: txt, det: det };
       }
       case 'fichas':
         return { ok: true, fichas: fichas_().filter(f => M || f.dono === s.u).map(f => M ? resumo_(f) : Object.assign(resumo_(f), { dados: semInf_(f).dados })) };
@@ -299,7 +308,7 @@ function api(act, t, a) {
         });
         logMov_(s.u, '', 'sistema', 'Ficha excluída: ' + nome, null); return { ok: true };
       }
-      case 'sessao': soMestre(); logMov_(s.u, '', 'sessao', 'Fim da sessão', null); return { ok: true };
+      case 'sessao': soMestre(); logMov_(s.u, '', 'sessao', 'Fim da sessão', null); try { discordResumo_(resumoSessao_(true)); } catch (e) { } return { ok: true };
       case 'resumo': soMestre(); return { ok: true, txt: resumoSessao_() };
       case 'usuarios':
         soMestre(); return { ok: true, us: usuarios_().map(x => ({ u: x.u, r: x.r })) };
@@ -314,6 +323,8 @@ function api(act, t, a) {
         logLogin_(s.u, 'SENHA_RESETADA', a.u); return { ok: true };
       }
     }
+    const extra = apiPainel_(act, s, a); // PainelMestre.gs
+    if (extra) return extra;
     throw new Error('Ação desconhecida');
   } catch (e) { return { ok: false, erro: e.message }; }
 }
@@ -476,7 +487,7 @@ function spot_(u) {
   return m ? [m[1], m[2]] : null;
 }
 
-function resumoSessao_() {
+function resumoSessao_(pub) { // pub = true: versão pública (sem rolagens secretas), usada no Discord
   const sh = sh_('LogMovimentacao'), lr = sh.getLastRow();
   if (lr < 2) return 'Sem registros ainda.';
   const v = sh.getRange(2, 1, lr - 1, 7).getValues(), mk = [];
@@ -488,6 +499,7 @@ function resumoSessao_() {
   const pj = {}, narr = [], crits = [], notas = []; let tot = 0, ok = 0, crit = 0, best = null;
   rows.forEach(r => {
     const tipo = r[4], nome = r[3] || r[2];
+    if (pub && tipo === 'secreta') return;
     if (tipo === 'rolagem' || tipo === 'depressao' || tipo === 'secreta') {
       let d = {}; try { d = JSON.parse(r[6]); } catch (e) { }
       const p = pj[nome] = pj[nome] || { n: 0, s: 0, f: 0, c: 0 }; p.n++; tot++;

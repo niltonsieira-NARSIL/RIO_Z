@@ -12,7 +12,7 @@
 <div id="app" class="hid">
  <header><span class="t">RIO Z</span><span id="who" class="sub"></span><span id="onl" class="sub"></span>
   <button id="b_ficha" onclick="tab('ficha')">Ficha</button><button id="b_jogo" onclick="tab('jogo')">Jogo</button>
-  <button id="b_guia" onclick="tab('guia')">Guia</button><button id="b_mestre" onclick="tab('mestre')" class="hid">Mestre</button><button id="b_conta" onclick="tab('conta')">Conta</button><button onclick="sair()">Sair</button></header>
+  <button id="b_painel" onclick="tab('painel')" class="hid">Painel</button><button id="b_guia" onclick="tab('guia')">Guia</button><button id="b_mestre" onclick="tab('mestre')" class="hid">Mestre</button><button id="b_conta" onclick="tab('conta')">Conta</button><button onclick="sair()">Sair</button></header>
  <main>
   <section id="ficha"></section>
   <section id="jogo" class="hid"><div class="jg">
@@ -31,6 +31,7 @@
 <label><input type="checkbox" id="rm" checked onchange="calc()" style="width:auto"> Aplicar penalidade de Medo (&#8722;1 dado a cada 3 pontos; necessidades graves contam +1)</label><div class="sub">Dif. 3 trivial &#183; 6 padr&#227;o &#183; 9 extrema. Cada dado &#8805; dificuldade &#233; sucesso; cada 1 anula um sucesso. Sem sucessos e com 1 = falha cr&#237;tica.</div></details>
 <div style="margin-top:6px"><button onclick="testeDep()">Teste de Depress&#227;o</button> <button onclick="iniRoll()">Iniciativa</button> <button id="gtb" class="hid" onclick="gtStart()">Teste em grupo</button> <label id="secl" class="hid"><input type="checkbox" id="sec" style="width:auto"> Secreta</label></div></div>
 </div></div></section>
+  <section id="painel" class="hid"></section>
   <section id="guia" class="hid"></section>
   <section id="mestre" class="hid"></section>
   <section id="conta" class="hid"><div class="box" style="max-width:380px"><h3>Trocar senha</h3>
@@ -39,4 +40,5 @@
 </div>
 <?!= incluir_('Js1') ?>
 <?!= incluir_('Js2') ?>
-<?!= incluir_('Js3') ?></body></html>
+<?!= incluir_('Js3') ?>
+<?!= incluir_('Painel') ?></body></html>
